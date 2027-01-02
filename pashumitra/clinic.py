@@ -152,6 +152,7 @@ class Resource(models.Model):
         required=True,
     )
     senior = fields.Boolean()
+    active = fields.Boolean(default=True)
     unavailable = fields.Boolean(string="Off duty / closed")
     leave_from = fields.Date()
     leave_until = fields.Date()
@@ -161,6 +162,8 @@ class Resource(models.Model):
     )
 
     def _closed(self, start, end):
+        if not self.active:
+            return True
         if self.unavailable or not (start and end and self.leave_from):
             return self.unavailable
         return (start + IST).date() <= self.leave_until and (
@@ -170,6 +173,16 @@ class Resource(models.Model):
     _unique = models.Constraint("UNIQUE(name)", "This resource already exists.")
 
     def write(self, vals):
+        if (
+            "active" in vals
+            and not vals["active"]
+            and self.env["pm.booking"].search_count(
+                ["|", ("staff_id", "in", self.ids), ("space_id", "in", self.ids)]
+            )
+        ):
+            raise ValidationError(
+                "Only unused resources can be archived. Use closure dates for existing resources."
+            )
         if {"kind", "senior"} & vals.keys() and self.env["pm.booking"].search_count(
             ["|", ("staff_id", "in", self.ids), ("space_id", "in", self.ids)]
         ):

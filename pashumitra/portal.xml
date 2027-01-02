@@ -4,11 +4,12 @@
         <style>
           .pm-clinic h1,.pm-clinic h3{color:#004e4c}
           .pm-clinic h3{font-size:1.25rem}
-          .pm-clinic .btn-primary,.pm-clinic .btn-outline-primary:hover{background:#005451;border-color:#005451;color:white}
-          .pm-clinic .btn-outline-primary{color:#005451;border-color:#00756f}
           .pm-clinic .row.g-4 > section{padding:18px;border-top:1px solid #dce8e7}
           .pm-clinic .row.g-4 > section:nth-child(2) .rounded.h-100{background:#d84c00!important}
-          @media(max-width:575px){.pm-clinic .row.g-3 > div{width:50%}.pm-clinic h2.fs-3{font-size:1.05rem!important}}
+          .pm-clinic .btn.btn-primary{background:#005451;border-color:#005451}
+          .pm-clinic .btn.btn-outline-primary{color:#005451;border-color:#00756f}
+          .pm-clinic .btn.btn-outline-primary:hover{color:white;background:#005451}
+          @media(max-width:575px){.pm-clinic .btn{min-height:44px;align-content:center}.pm-clinic section.p-4{padding:1rem!important}.pm-clinic .row.g-4 > section{padding:12px}.pm-clinic article{overflow-wrap:anywhere}.pm-clinic .row.g-3 > div{width:50%}.pm-clinic h2.fs-3{font-size:1.05rem!important}}
         </style>
   </template>
   <template id="clinic_logo" name="PashuMitra logo">
@@ -21,11 +22,11 @@
   </template>
   <template id="clinic_header" inherit_id="portal.frontend_layout">
     <xpath expr="//header//t[@t-call='portal.user_dropdown']" position="attributes">
-      <attribute name="_avatar">request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview', '/clinic/kennels')</attribute>
+      <attribute name="_avatar">request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview', '/clinic/kennels', '/clinic/reminders')</attribute>
       <attribute name="_avatar_class.f">me-2 border border-white shadow-sm pm-profile</attribute>
     </xpath>
     <xpath expr="//header//a[hasclass('navbar-brand', 'logo')]/img" position="replace">
-      <t t-if="request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview', '/clinic/kennels')" t-call="pashumitra.clinic_logo"/>
+      <t t-if="request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview', '/clinic/kennels', '/clinic/reminders')" t-call="pashumitra.clinic_logo"/>
       <t t-else="">$0</t>
     </xpath>
   </template>
@@ -59,6 +60,7 @@
  <div t-foreach="b.tasks.filtered('photo')" t-as="task"><span t-out="task.day.strftime('%d %b %Y')"/><img class="img-fluid" alt="Boarding update" t-att-src="image_data_uri(task.photo)"/></div>
  </div>
               <h3 class="mt-4">Health card</h3>
+              <p class="text-muted" t-if="not p.visits">Your clinic will add visit notes here after the first check-up.</p>
               <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-out="v.day.strftime('%d %b %Y')"/> &#xB7; <span t-field="v.weight"/> kg
  <div t-field="v.symptoms"/><div t-field="v.diagnosis"/><div t-field="v.prescription"/>
  <div t-if="v.vaccine"><span t-field="v.vaccine"/> <t t-if="v in latest">· Next due <span t-out="v.due.strftime('%d %b %Y')"/></t></div>
@@ -78,7 +80,8 @@
                   <input type="date" class="form-control" aria-label="Visit date" name="day" t-att-value="day"/>
                   <button class="btn btn-primary">Find times</button>
                 </form>
-                <p class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="datetime.datetime.strptime(day, '%Y-%m-%d').strftime('%d %b %Y')"/> IST</p>
+                <p t-if="not free and not error" class="mt-3">No times available. Try another date.</p>
+                <p t-if="free" class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="datetime.datetime.strptime(day, '%Y-%m-%d').strftime('%d %b %Y')"/> IST</p>
                 <form method="post" action="/my/pets" class="d-flex flex-wrap gap-2">
                   <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                   <input type="hidden" name="pet" t-att-value="p.id"/>
@@ -86,17 +89,55 @@
                   <input type="hidden" name="day" t-att-value="day"/>
                   <input type="hidden" name="service" t-att-value="service"/>
                   <button t-foreach="free" t-as="slot" class="btn btn-outline-primary" name="slot" t-att-value="slot" t-out="slot"/>
-                  <span t-if="not free">No slots available. Try another date.</span>
                 </form>
               </section>
             </div>
           </div>
           <h3 class="mt-4">Bills &#xB7; INR</h3>
-          <article t-foreach="p.bills.filtered(lambda b:b.state!='draft')" t-as="b" class="border rounded p-3 mb-3" style="border-left:4px solid #00756f!important;line-height:1.9"><strong>PM-<span t-out="b.id"/> &#xB7; <span t-out="b.day.strftime('%d %b %Y')"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service <span t-out="'₹{:,.2f}'.format(b.fee)"/> &#xB7; Pharmacy / food <span t-out="'₹{:,.2f}'.format(b.goods)"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount <span t-out="'₹{:,.2f}'.format(b.discount)"/>)</span> &#xB7; GST <span t-out="'₹{:,.2f}'.format(b.tax)"/></div>
+          <t t-set="issued" t-value="p.bills.filtered(lambda b:b.state!='draft')"/>
+          <p class="text-muted" t-if="not issued">Your itemized bills will appear here once issued.</p>
+          <article t-foreach="issued" t-as="b" class="border rounded p-3 mb-3" style="border-left:4px solid #00756f!important;line-height:1.9">
+            <span t-attf-class="badge me-2 {{ 'text-bg-success' if b.state=='paid' else 'text-bg-warning' }}" t-out="'Paid' if b.state=='paid' else 'Payment due'"/>
+            <strong>PM-<span t-out="b.id"/> &#xB7; <span t-out="b.day.strftime('%d %b %Y')"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service <span t-out="'₹{:,.2f}'.format(b.fee)"/> &#xB7; Pharmacy / food <span t-out="'₹{:,.2f}'.format(b.goods)"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount <span t-out="'₹{:,.2f}'.format(b.discount)"/>)</span> &#xB7; GST <span t-out="'₹{:,.2f}'.format(b.tax)"/></div>
  Total <span t-out="'₹{:,.2f}'.format(b.total)"/> &#xB7; Advance <span t-out="'₹{:,.2f}'.format(b.advance)"/> &#xB7; <strong>Balance <span t-out="'₹{:,.2f}'.format(b.balance)"/></strong>
  <div class="mt-2"><a t-att-href="'/clinic/bill/%s'%b.id" target="_blank">View and print itemized bill</a></div>
  </article>
         </t>
+      </div>
+    </t>
+  </template>
+  <record id="followup_url" model="ir.actions.act_url">
+    <field name="name">Reminders</field>
+    <field name="url">/clinic/reminders</field>
+    <field name="target">new</field>
+  </record>
+  <menuitem id="followup_menu" name="Reminders" parent="root" groups="pashumitra.desk" action="followup_url" sequence="47"/>
+  <template id="followups" name="Front desk reminders">
+    <t t-call="portal.portal_layout">
+      <div class="container py-4 pm-clinic">
+        <t t-call="pashumitra.page_style"/>
+        <h1>Front desk reminders</h1>
+        <p class="text-muted"><t t-out="day.strftime('%d %b %Y')"/> · Ahmedabad · Times in IST</p>
+        <div class="row g-4">
+          <section class="col-lg-6" t-foreach="[('Tomorrow’s bookings', appointments), ('Vaccines due or overdue', vaccines)]" t-as="group">
+            <h3 class="d-flex justify-content-between"><t t-out="group[0]"/><span class="badge rounded-pill text-bg-light" t-out="len(group[1])"/></h3>
+            <p t-if="not group[1]" class="text-muted" t-out="'No bookings tomorrow.' if not group_index else 'No overdue doses or boosters due within seven days.'"/>
+            <article t-foreach="group[1]" t-as="item" class="border-bottom py-3">
+              <t t-set="pet" t-value="item.pet_id"/>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <img t-if="pet.photo" t-att-src="image_data_uri(pet.photo)" alt="" class="rounded-circle object-fit-cover" width="44" height="44"/>
+                <strong t-out="pet.name"/>
+                <span t-if="not group_index" t-out="labels[item.service]"/>
+                <span t-else="" t-out="item.vaccine"/>
+                <span t-if="not group_index" class="ms-auto fw-bold" t-out="(item.start_at + ist).strftime('%H:%M')"/>
+                <span t-else="" t-attf-class="ms-auto badge {{ 'text-bg-danger' if item.due &lt; day else 'text-bg-warning' }}">
+                  <t t-out="'Overdue' if item.due &lt; day else 'Due'"/> · <t t-out="item.due.strftime('%d %b %Y')"/>
+                </span>
+              </div>
+              <div class="mt-2 text-break"><t t-out="pet.owner_id.name"/> · <t t-out="pet.phone or pet.owner_email or 'Contact details missing'"/></div>
+            </article>
+          </section>
+        </div>
       </div>
     </t>
   </template>
@@ -140,7 +181,13 @@
     <t t-call="portal.portal_layout">
       <div class="container py-4 pm-clinic">
         <t t-call="pashumitra.page_style"/>
-        <h1>Clinic overview</h1>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <h1 class="mb-0">Clinic overview</h1>
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="/clinic/kennels">Kennels</a>
+            <a class="btn btn-outline-primary" href="/clinic/reminders">Reminders</a>
+          </div>
+        </div>
         <p><span t-out="start.strftime('%d %b %Y')"/> &#x2013; <span t-out="end.strftime('%d %b %Y')"/> &#xB7; Ahmedabad</p>
         <nav class="d-flex flex-wrap gap-2 mb-4">
           <a t-att-class="'btn btn-primary' if period=='today' else 'btn btn-outline-primary'" href="?period=today">Today</a>

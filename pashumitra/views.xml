@@ -22,6 +22,7 @@
     <field name="model">pm.pet</field>
     <field name="arch" type="xml">
       <kanban>
+        <field name="allergies"/>
         <templates>
           <t t-name="card" class="flex-row">
             <aside class="me-3"><field name="photo" widget="image" options="{'size': [64, 64]}"/></aside>
@@ -29,7 +30,8 @@
               <strong class="fs-5"><field name="name"/></strong>
               <div><field name="species"/> · <field name="breed"/></div>
               <div class="text-muted"><field name="owner_id"/></div>
-              <field name="temperament" widget="badge"/>
+              <field name="temperament" widget="badge" decoration-success="temperament=='calm'" decoration-warning="temperament=='anxious'" decoration-danger="temperament=='reactive'"/>
+              <div class="text-danger small" t-if="record.allergies.raw_value">Allergies · <field name="allergies"/></div>
             </main>
           </t>
         </templates>
@@ -147,7 +149,7 @@
     <field name="name">pm.booking.list</field>
     <field name="model">pm.booking</field>
     <field name="arch" type="xml">
-      <list>
+      <list decoration-danger="emergency and state in ['booked','in']" decoration-bf="emergency and state in ['booked','in']">
         <field name="start_at"/>
         <field name="end_at"/>
         <field name="pet_id"/>
@@ -440,6 +442,7 @@
       <list>
         <field name="name"/>
         <field name="kind"/>
+        <field name="active" column_invisible="True"/>
         <field name="senior"/>
         <field name="unavailable"/>
               <field name="leave_from"/>
@@ -461,6 +464,7 @@
               <field name="kind"/>
             </group>
             <group>
+              <field name="active" invisible="1"/>
               <field name="senior"/>
               <field name="unavailable"/>
               <field name="leave_from"/>

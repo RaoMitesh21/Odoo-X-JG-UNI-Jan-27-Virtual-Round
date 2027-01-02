@@ -59,7 +59,7 @@ createdb -h 127.0.0.1 -U odoo pashumitra_check
 python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 18 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+The 19 clinic tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
 
 ### Scope
 
@@ -73,3 +73,10 @@ Solo contributor Mitesh Rao. Built with Odoo 20 Community and AI-assisted implem
 - Managers can set one inclusive leave or closure range per resource in **Resources**. Existing bookings stay in place. Review and reschedule conflicts manually.
 - In **Bookings**, select the **Emergency queue** filter for active emergency walk-ins. In **Pets**, switch from list to cards for photos and temperament.
 - Record a booster under the same vaccine name. Reminders use the latest recorded dose per pet, ignoring capitalization and surrounding spaces. Earlier doses remain in the health history.
+
+## V5 follow-up and availability checks
+
+- Front desk and Manager can open **Reminders** at `/clinic/reminders`. The page shows tomorrow’s bookings in IST and the latest overdue or upcoming vaccinations within seven days. It refreshes on page load and does not send mail.
+- The hourly **PashuMitra reminders** scheduled action queues email when Odoo cron workers are running. Delivery requires a configured outgoing mail server. The local demo launcher disables background jobs. The board and parent portal still show reminders.
+- Managers can archive an unused resource in **Resources**. This removes it from capacity and availability until restored. Resources with booking history require dated closures instead.
+- Pet cards show temperament and allergies. Active emergency bookings are highlighted. The parent portal distinguishes paid and outstanding bills.

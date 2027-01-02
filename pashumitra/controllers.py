@@ -128,6 +128,43 @@ class Clinic(http.Controller):
             ),
         )
 
+    @http.route("/clinic/reminders", auth="user", type="http", methods=["GET"])
+    def reminders(self, **kw):
+        env = request.env
+        if not env.user.has_group("pashumitra.desk"):
+            raise Forbidden()
+        day = today()
+        tomorrow = datetime.combine(day + timedelta(days=1), time.min) - IST
+        appointments = env["pm.booking"].search(
+            [
+                ("state", "=", "booked"),
+                ("start_at", ">=", tomorrow),
+                ("start_at", "<", tomorrow + timedelta(days=1)),
+            ],
+            order="start_at, id",
+        )
+        vaccines = (
+            env["pm.visit"]
+            .search(
+                [
+                    ("due", "!=", False),
+                    ("due", "<=", day + timedelta(days=7)),
+                ],
+                order="due, id",
+            )
+            ._latest_vaccines()
+        )
+        return request.render(
+            "pashumitra.followups",
+            dict(
+                appointments=appointments,
+                vaccines=vaccines,
+                day=day,
+                labels=dict(SERVICES),
+                ist=IST,
+            ),
+        )
+
     @http.route("/clinic/kennels", auth="user", type="http", methods=["GET"])
     def kennels(self, day="", nights="1", **kw):
         env = request.env

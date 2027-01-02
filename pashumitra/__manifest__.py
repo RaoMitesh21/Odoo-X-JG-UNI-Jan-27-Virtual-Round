@@ -2,7 +2,7 @@
     "author": "Mitesh Rao",
     "name": "PashuMitra",
     "summary": "Appointments, health cards, boarding and clinic accounts",
-    "version": "20.0.4.0.0",
+    "version": "20.0.5.0.0",
     "license": "LGPL-3",
     "depends": ["portal"],
     "data": [

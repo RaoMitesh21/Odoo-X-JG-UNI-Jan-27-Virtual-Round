@@ -462,3 +462,15 @@ class ClinicCase(TransactionCase):
         self.assertFalse(
             self.env["res.users"].with_user(self.desk).has_access("create")
         )
+
+    def test_archived_space_is_not_bookable(self):
+        space = self.env["pm.resource"].create(dict(name="Archive test kennel", kind="dog"))
+        values = dict(pet_id=self.pets[0].id, service="stay", space_id=space.id,
+                      start_at=self.start, nights=1)
+        space.action_archive()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.book.create(values)
+        space.action_unarchive()
+        self.book.create(values)
+        with self.assertRaises(ValidationError):
+            space.action_archive()

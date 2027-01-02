@@ -41,6 +41,7 @@ class PortalCase(HttpCase):
         self.assertEqual(
             self.url_open("/my/pets?pet=" + str(other.id)).status_code, 403
         )
+        self.assertEqual(self.url_open("/clinic/reminders").status_code, 403)
         self.assertEqual(self.url_open("/clinic/kennels").status_code, 403)
         self.assertEqual(self.url_open("/clinic/overview").status_code, 403)
         data = dict(
@@ -75,6 +76,7 @@ class PortalCase(HttpCase):
             self.env, login="pmmanager", groups="base.group_user,pashumitra.manager"
         )
         self.authenticate(manager.login, manager.login)
+        self.assertIn("Front desk reminders", self.url_open("/clinic/reminders").text)
         self.assertIn("Dog kennels", self.url_open("/clinic/kennels").text)
         self.assertEqual(self.url_open("/clinic/kennels?nights=0").status_code, 400)
         report = self.url_open("/clinic/overview?period=month")
