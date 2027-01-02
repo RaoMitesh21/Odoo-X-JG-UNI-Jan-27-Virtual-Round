@@ -1,30 +1,83 @@
 <img src="pashumitra/static/description/logo.svg" width="340" alt="PashuMitra"/>
 
-# Odoo-X-JG-UNI-Jan-27-Virtual-Round
-Repository for the Odoo × JG University Hackathon 2027 – Virtual Round (2 January 2027), featuring an 8-hour coding challenge focused on problem-solving, innovation, and application development using the Odoo Framework.
+# PashuMitra · Pet Care & Veterinary Clinic Management System
 
-## PashuMitra | Pet Care & Veterinary Clinic Management System
+**Mitesh Rao** · Solo project for the Odoo × JG University Hackathon 2027, Virtual Round · Odoo 20 Community
 
-One family can follow several pets from the first enquiry to a health card, a reserved kennel and a settled bill. A second reservation cannot take an occupied room, practitioner, pet or kennel.
+The problem statement describes an Ahmedabad clinic serving about 150 families a month. Staff rely on WhatsApp, paper health cards and handwritten schedules. A single missed update can leave two pets booked into one room, a covering vet without a prescription history or a family unsure what it owes.
 
-### V6 reviewer shortcuts
+I built PashuMitra around **one family contact and a separate record for each pet**. Staff can follow the same pet from the first phone call through treatment, boarding and payment. Parents can see their own pets’ records and manage appointments through the portal.
 
-- **Overview** → choose a reporting period and expand a sales or pharmacy row. Each bar shows the fraction of sales before GST or units sold for its own category.
-- **My pets** → select a pet → **Print health card**. The parent can print the selected pet’s history or save a PDF through the browser. Only the latest dose of each vaccine shows its next due date.
-- **Kennels** → select check-in date, arrival time in IST and nights. Use the same time in **Bookings**. The calendar opens in week view.
-- **Pets** → switch to cards for age, intake weight, temperament and allergies.
+[Problem and solution](#how-i-solved-the-five-scenarios) · [Technical approach](#technical-approach) · [Demo](#three-minute-demo) · [Install](#install-on-odoo-20-community) · [Tests](#verification) · [Limitations](#scope-and-limitations)
 
-### Three-minute walkthrough
+## How I solved the five scenarios
 
-Start with a fresh demo database and a staff account with Manager privileges, or switch between Front desk, Caretaker and Manager. The demo scripts create fictional records, not user accounts. For a database used previously, check **Kennels** for current availability before booking.
+### 1. A new family calls the clinic
 
-1. Open **Enquiries** as Front desk. Choose Bruno, press **Book visit** and set the start to 10:00 Asia/Kolkata on the demo setup date. Enter three nights. The seven existing dog stays leave only Dog kennel 8. Add special diet and medication instructions, save and check in.
-2. Open **Daily care**. Three dated rows carry those instructions. Record breakfast, medication and a walk. Try another dog for the same dates. No compatible space remains. Move the start three days later to release the time conflict.
-3. Return to Bruno’s booking, choose **Create bill**, enter applicable tax rates, choose **50% advance** and **Issue bill**. With zero demo tax the stay costs ₹2,700 and ₹1,350 remains. Check **Overview** as Manager, collect the balance and refresh. The outstanding amount disappears. Use a separate browser profile for the family.
+The front desk uses **Register parent** to save the owner’s name, email and phone. The pet form opens with that owner already selected. For a second pet, staff select the same owner in **Pets → New**. Registration checks for an existing email before creating a contact.
 
-### Install on Odoo 20 Community
+Each pet has its own breed, age, intake weight, allergies, temperament, photo and vaccination certificate. Staff can search by pet, owner or breed. The **Enquiries** screen records phone, walk-in and WhatsApp enquiries. **Book visit** carries the pet, service and enquiry into the booking, so staff can trace a paid visit back to the original call.
 
-Requires an Odoo 20 source checkout with its Python environment, PostgreSQL and a local config outside this repository. The module depends on portal, which installs its Odoo dependencies automatically. No external APIs or PostgreSQL extensions are required. From this repository root, adjust the paths for your installation. Use an empty database owned by the configured Odoo PostgreSQL role. Set the local account timezone to Asia/Kolkata.
+### 2. Saturday appointments, staff leave and emergencies
+
+The clinic has three vets, four groomers, two consultation rooms and one grooming bay. A consultation needs a vet and room for 20 minutes. Grooming needs a groomer and the bay for 60 minutes. Both must fit between 09:00 and 20:00 IST. Anxious and reactive pets require the senior groomer.
+
+The booking form and parent portal check availability for the full appointment. Parents can book or move their own future, unbilled appointments. Staff can flag a walk-in and use the **Emergency queue** filter. A manager entering leave sees the pet and time of any conflicting booking. Staff can reassign a practitioner or space at the same time even after billing.
+
+### 3. A covering vet needs the full history
+
+**Health cards** show previous weights, allergies, symptoms, diagnoses and prescriptions. The vet records the vaccine and interval in days. PashuMitra calculates the next due date and uses the latest recorded dose of each vaccine for reminders while preserving earlier visits.
+
+Parents can view and print the history under **My pets → Print health card**. Staff see tomorrow’s appointments and overdue or upcoming vaccines in **Reminders**. The hourly job queues day-before appointment emails to parents and vaccine alerts to parents and the front desk for doses due within seven days or overdue.
+
+### 4. All eight dog kennels are full
+
+**Kennels** checks the entire stay at the selected arrival time against eight dog and four cat spaces. A kennel becomes available at checkout. A three-night check-in creates three dated care records with diet and medication instructions, breakfast, dinner, walk and medication checks. Staff can upload a daily photo for the family.
+
+Each stock batch has a lot, expiry date, quantity and minimum. Issuing a bill checks all requested quantities and expiry dates before deducting stock. The manager sees low stock and batches expiring within 14 days. The hourly job queues both alerts independently.
+
+### 5. The owner reviews the month
+
+**Overview** compares today, this week and this month. It shows issued sales before GST by service, booked kennel nights as a share of capacity, pharmacy units sold and enquiry conversion. Expand a chart row to see its percentage. Conversion counts enquiries created in the selected period with a related paid bill or recorded advance on an issued bill. Outstanding balances cover all dates.
+
+The itemized bill separates services and product batches, shows GST rates and totals, and records cash, card or UPI payments. Boarding supports a 50% advance and a final payment. Cancelling a booking voids a linked draft with no advance and releases the slot. Voided bills stay in staff history and are excluded from sales and parent statements. Issued bills and recorded advances block cancellation.
+
+| Service | Price | How it works |
+| --- | --- | --- |
+| Puppy Starter Pack | ₹4,500 | Three core vaccinations, two check-ups, one deworming and one beginner bath |
+| Full grooming | ₹1,500 | 60 minutes for bath, haircut, nail trim and ear cleaning |
+| Annual Wellness Plan | ₹8,000 | Unlimited general consultations, one booster and 10% off pharmacy items for 365 days |
+| Boarding | ₹900 per night | Each night is 24 hours and includes meals, walks and a daily photo update |
+
+Staff select the benefit when billing a covered service. PashuMitra checks the paid plan and remaining allowance before issue. Staff enter consultation fees and applicable GST rates.
+
+## Technical approach
+
+I used Odoo’s existing contacts, users, groups, portal and scheduled actions. The custom [PashuMitra module](pashumitra/) connects clinic records through the Odoo ORM. Python handles business rules, XML and QWeb render staff and portal screens, and PostgreSQL stores the records.
+
+| Design decision | Implementation |
+| --- | --- |
+| Prevent double booking | [Clinic models](pashumitra/clinic.py) validate the booking and use PostgreSQL exclusion constraints for the pet, practitioner and space. Transaction locks protect competing saves. A booking can start exactly when another ends. |
+| Protect family records | [Access rules](pashumitra/security/ir.access.csv) limit staff actions. [Portal routes](pashumitra/controllers.py) check the signed-in owner before displaying a pet, health card or bill. Cross-family requests return HTTP 403. |
+| Protect stock and payment history | [Billing](pashumitra/billing.py) checks batch totals before deduction, locks issued bills and limits package redemptions. Payment collection updates the balance without deducting stock again. |
+| Make the workflow visible | [Staff views](pashumitra/views.xml) provide a weekly calendar, pet cards and care checklists. [Portal templates](pashumitra/portal.xml) provide appointment slots, printable records and interactive reports. |
+
+## Three-minute demo
+
+Use the optional demo scripts below on an empty clinic. Sign in as the installation administrator, who has Manager privileges. Set the user timezone to Asia/Kolkata. The scripts create fictional contacts and records without creating logins.
+
+1. **Kennels** → select the demo setup date, 10:00 IST and three nights. Seven dog kennels are reserved. Only Dog kennel 8 is free.
+2. **Enquiries → Bruno → Book visit** → use the same date, time and duration. Select Dog kennel 8, enter diet and medication instructions and save.
+3. Check **Kennels** again. All eight dog spaces are occupied. Move the arrival to 10:00 three days later to see the spaces reopen.
+4. **Bookings → Bruno → Create bill** → use zero GST for this example. Select **50% advance** and **Issue bill**. The total is ₹2,700 and the balance is ₹1,350. Check **Overview**.
+5. **Bookings → Check in** → open **Daily care** and find Bruno’s three checklists. Record a meal and a walk.
+6. **Bills → Bruno → Collect balance** → refresh **Overview**. The outstanding balance clears. Open **Reminders** to see Bruno’s booster due five days after setup.
+
+For an existing database, check availability before choosing dates. For the family view, use a separate browser profile with a portal account linked to the pet owner.
+
+## Install on Odoo 20 Community
+
+Requires an Odoo 20 source checkout with its Python environment, PostgreSQL and a local config outside this repository. The module depends on portal, which installs its Odoo dependencies automatically. The module uses built-in PostgreSQL range types and requires no external APIs. From this repository root, adjust the paths for your installation. Use an empty database owned by the configured Odoo PostgreSQL role. Set the local account timezone to Asia/Kolkata.
 
 ```bash
 REPO="$PWD"
@@ -39,59 +92,31 @@ python odoo-bin shell -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" 
 python odoo-bin -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --http-interface=127.0.0.1 --http-port=8079 --db-filter='^pashumitra_dev$'
 ```
 
-Open http://127.0.0.1:8079/web/login and secure the new administrator account. For upgrades stop that instance and repeat the install command with `-u pashumitra` in place of `-i pashumitra`. Keep the same data directory. Never commit a config, password, database or filestore.
+Open [the local login page](http://127.0.0.1:8079/web/login) and secure the new administrator account. For upgrades stop that instance and repeat the install command with `-u pashumitra` in place of `-i pashumitra`. Keep the same data directory. Never commit a config, password, database or filestore.
 
-### Roles and data
+## Accounts and reviewer access
 
-Under Settings → Users, assign internal users their PashuMitra privilege. The installation administrator has Manager. Front desk or Manager can choose **Register parent**, save the contact, then complete the pet form. For another pet, use **Pets → New** and select the existing owner. Verify the email and choose **Invite parent** once per family. This grants portal access to all pets on that contact. Invitation delivery requires outgoing mail and a reachable server URL. The example.invalid demo addresses are deliberately undeliverable.
+Assign staff roles under **Settings → Users → PashuMitra**. Front desk handles enquiries, bookings and bills. Veterinarians record visits. Caretakers update daily care. Managers also manage resources, inventory and reports.
 
-| Role | Workflow | Verification |
-| --- | --- | --- |
-| Front desk | Pets, enquiries, bookings, bills | One owner, multiple pets. Convert without retyping. Reschedule or cancel before billing. |
-| Veterinarian | Health cards | Record symptoms, diagnosis, weight and prescriptions. Enter vaccine and clinician-selected interval to compute the due date. |
-| Caretaker | Daily care | Mark meals, walks and medication and upload a photo for each night. |
-| Manager | Resources, stock, Overview | Mark staff off duty, check expiry and low stock, compare sales, occupancy and outstanding balances. |
-| Parent | /my/pets | Read linked health cards, bills and photos. Book or move an unbilled future appointment. Cross-family requests return 403. |
+For a parent login, use a contact with a working email address and select **Invite parent** from the pet form. This grants access to all pets linked to that contact. Invitation delivery requires outgoing mail and a reachable server URL. The fictional demo addresses use `example.invalid`. The optional [avatar script](scripts/demo_avatars.py) is for existing fictional accounts only.
 
-The calendar uses 20-minute consultations and 60-minute grooming slots between 09:00 and 20:00 IST. Anxious or reactive pets require the senior groomer for grooming. Off-duty flags block new allocations. If a closure conflicts with an upcoming or checked-in booking, the manager sees the pet and time. Resolve it before saving the closure. Staff can reassign an available practitioner or space on a booked visit at the same time, even after billing. PostgreSQL exclusion constraints protect half-open time intervals even across sessions. Transaction locks reject competing saves. A retry at the exact end time is valid.
-
-Billing supports one service and multiple product batches per bill. Add rows under Pharmacy and pet food. Unit prices are captured on selection. Stock is checked across all rows before any deduction. Choose Print bill after issue or use the family portal to print or save the statement as PDF. Earlier single-batch bills remain readable. Enter the consultation price and tax percentages explicitly. A paid ₹4,500 Puppy Starter Pack allows three core vaccinations, two checks, one deworming and one beginner bath. A paid ₹8,000 wellness plan allows general consultations, one annual booster and 10% off pharmacy goods for 365 days. Choose the coverage when redeeming a benefit. Full grooming costs ₹1,500 and boarding costs ₹900 per 24-hour night.
-
-The hourly scheduled action queues email for tomorrow’s appointments, vaccines due within seven days, and low stock or batches expiring within 14 days. Assign working email addresses to clinic staff and parents. Configure outgoing mail and enable cron for delivery. Dashboard and parent reminders are also available without SMTP. Reports use pre-tax issued sales, booked kennel nights divided by capacity, pharmacy units and enquiries created in the selected period with a paid bill or advance. Outstanding balances include all dates.
-
-### Cancellations and reminders
-
-Cancelling a booked visit releases the slot. A linked draft with no advance becomes **Voided**. It stays in the staff history with zero due and is excluded from sales, parent bills and printable statements. Issued bills and recorded advances block cancellation. Refunds are outside this prototype.
-
-For an email-free demonstration, open **Reminders** and **My pets**. Both calculate reminders from the current records. Overdue doses are highlighted. The optional avatar script requires existing fictional users named `demo.desk`, `demo.manager` and `demo.parent`. It replaces their profile photos. Skip it on real accounts.
-
-### Verification
+## Verification
 
 On a second fresh database, run from the same Odoo shell environment with the variables above.
 
 ```bash
 createdb -h 127.0.0.1 -U odoo pashumitra_check
-python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
+python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --without-demo=all --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 24 clinic tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+V6 passed 26 checks on a clean installation and 24 clinic tests on upgrade. The [clinic tests](pashumitra/tests/test_clinic.py) cover scheduling, closures, care, stock, billing and package limits. The [portal test](pashumitra/tests/test_portal.py) checks booking, rescheduling, privacy and printable records. A separate two-session test accepted one reservation and rejected the competing request for the same kennel.
 
-### Scope
+A local mail receiver captured six messages across parent, front desk and manager accounts. Running the reminder job twice produced no duplicates. The manager also received the booster alert through the front-desk role.
 
-This is a local clinic prototype. Payments are recorded manually. GST is configurable and the portal bill is a clinic statement. There is no payment gateway, statutory filing, cost ledger or automated WhatsApp ingestion. Email delivery depends on SMTP. The availability search covers 180 days. Veterinary intervals and pricing are entered by staff.
+## Scope and limitations
 
-Solo contributor Mitesh Rao. Built with Odoo 20 Community and AI-assisted implementation and testing.
+- WhatsApp enquiries are entered manually. Payments are recorded manually. The clinic statement supports browser printing and PDF export. Payment processing, statutory filing and expense accounting are outside the prototype.
+- The parent appointment search covers 180 days. The kennel board accepts 1–365 nights. Managers can archive unused resources or set one inclusive closure range per resource.
+- On-screen reminders work without email. Automatic delivery requires enabled Odoo scheduled jobs and configured outgoing mail. The local mail test triggered the job manually. Real inbox delivery and automatic timing remain unverified.
 
-## V4 staff checks
-
-- Open **Kennels** on port 8079 as Front desk, Care or Manager. Select a date and 1–365 nights. The board checks the full stay at your chosen arrival time in IST. The default is 10:00. A kennel becomes available exactly at checkout. Make the reservation in **Bookings**.
-- Managers can set one inclusive leave or closure range per resource in **Resources**. Conflicting active reservations block the closure until resolved.
-- In **Bookings**, select the **Emergency queue** filter for active emergency walk-ins. In **Pets**, switch from list to cards for photos and temperament.
-- Record a booster under the same vaccine name. Reminders use the latest recorded dose per pet, ignoring capitalization and surrounding spaces. Earlier doses remain in the health history.
-
-## Follow-up and availability checks
-
-- Front desk and Manager can open **Reminders** at `/clinic/reminders`. The page shows tomorrow’s bookings in IST and the latest overdue or upcoming vaccinations within seven days. It refreshes on page load and does not send mail.
-- The hourly **PashuMitra reminders** scheduled action queues email when Odoo cron workers are running. Delivery requires a configured outgoing mail server. The local demo launcher disables background jobs. The board and parent portal still show reminders.
-- Managers can archive an unused resource in **Resources**. This removes it from capacity and availability until restored. Resources with booking history require dated closures instead.
-- Pet cards show temperament and allergies. Active emergency bookings are highlighted. The parent portal distinguishes paid and outstanding bills.
+Built by Mitesh Rao with AI-assisted implementation and testing.
