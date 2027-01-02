@@ -1,2 +1,65 @@
 # Odoo-X-JG-UNI-Jan-27-Virtual-Round
 Repository for the Odoo × JG University Hackathon 2027 – Virtual Round (2 January 2027), featuring an 8-hour coding challenge focused on problem-solving, innovation, and application development using the Odoo Framework.
+
+## PashuMitra | Pet Care & Veterinary Clinic Management System
+
+One family can follow several pets from the first enquiry to a health card, a reserved kennel and a settled bill. A second reservation cannot take an occupied room, practitioner, pet or kennel.
+
+### Three-minute walkthrough
+
+1. Open **Enquiries** as Front desk. Choose Bruno, press **Book visit** and set the start to 10:00 Asia/Kolkata on the demo setup date. Enter three nights. The seven existing dog stays leave only Dog kennel 8. Add special diet and medication instructions, save and check in.
+2. Open **Daily care**. Three dated rows carry those instructions. Record breakfast, medication and a walk. Try another dog for the same dates. No compatible space remains. Move the start three days later to release the time conflict.
+3. Return to Bruno’s booking, choose **Create bill**, enter applicable tax rates, choose **50% advance** and **Issue bill**. With zero demo tax the stay costs ₹2,700 and ₹1,350 remains. Check **Overview** as Manager, collect the balance and refresh. The outstanding amount disappears. Use a separate browser profile for the family.
+
+### Install on Odoo 20 Community
+
+Requires an Odoo 20 source checkout with its Python environment, PostgreSQL and a local config outside this repository. The module depends on portal, which installs its Odoo dependencies automatically. No external APIs or PostgreSQL extensions are required. From this repository root, adjust the paths for your installation. Use an empty database owned by the configured Odoo PostgreSQL role. Set the local account timezone to Asia/Kolkata.
+
+```bash
+REPO="$PWD"
+cd ~/Desktop/ODOO/odoo
+source .venv/bin/activate
+ADDONS="$PWD/addons,$REPO"
+createdb -h 127.0.0.1 -U odoo pm_demo
+python odoo-bin -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" -i pashumitra --without-demo=all --stop-after-init --no-http
+# Optional fictional records, once on an empty clinic
+python odoo-bin shell -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" --no-http < "$REPO/scripts/demo.py"
+python odoo-bin -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" --http-interface=127.0.0.1 --http-port=8079 --db-filter='^pm_demo$'
+```
+
+Open http://127.0.0.1:8079/web/login and secure the new administrator account. For upgrades stop that instance and repeat the install command with `-u pashumitra` in place of `-i pashumitra`. Keep the same data directory. Never commit a config, password, database or filestore.
+
+### Roles and data
+
+Under Settings → Users, assign internal users their PashuMitra privilege. The installation administrator has Manager. Use the contact's Grant Portal Access action for the family, with an inbox you control. The example.invalid demo addresses are deliberately undeliverable.
+
+| Role | Workflow | Verification |
+| --- | --- | --- |
+| Front desk | Pets, enquiries, bookings, bills | One owner, multiple pets. Convert without retyping. Reschedule or cancel before billing. |
+| Veterinarian | Health cards | Record symptoms, diagnosis, weight and prescriptions. Enter vaccine and clinician-selected interval to compute the due date. |
+| Caretaker | Daily care | Mark meals, walks and medication and upload a photo for each night. |
+| Manager | Resources, stock, Overview | Mark staff off duty, check expiry and low stock, compare sales, occupancy and outstanding balances. |
+| Parent | /my/pets | Read linked health cards, bills and photos. Book or move an unbilled future appointment. Cross-family requests return 403. |
+
+The calendar uses 20-minute consultations and 60-minute grooming slots between 09:00 and 20:00 IST. Anxious or reactive pets require the senior groomer for grooming. Off-duty flags block new allocations. Reassign existing appointments manually. PostgreSQL exclusion constraints protect half-open time intervals even across sessions. Transaction locks reject competing saves. A retry at the exact end time is valid.
+
+Billing supports one service and one product batch per bill. Use a separate shop bill for additional batches. Enter the consultation price and tax percentages explicitly. A paid ₹4,500 Puppy Starter Pack allows three core vaccinations, two checks, one deworming and one beginner bath. A paid ₹8,000 wellness plan allows general consultations, one annual booster and 10% off pharmacy goods for 365 days. Choose the coverage when redeeming a benefit. Full grooming costs ₹1,500 and boarding costs ₹900 per 24-hour night.
+
+The hourly scheduled action queues email for tomorrow’s appointments, vaccines due within seven days, and low stock or batches expiring within 14 days. Configure outgoing mail for delivery. Reports use pre-tax issued sales, booked kennel nights divided by capacity, pharmacy units and enquiries created in the selected period with a paid bill or advance. Outstanding balances include all dates.
+
+### Verification
+
+On a second fresh database, run from the same Odoo shell environment with the variables above.
+
+```bash
+createdb -h 127.0.0.1 -U odoo pm_check
+python odoo-bin -c ../odoo.conf -d pm_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
+```
+
+The 10 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, and signed-in HTTP booking, rescheduling and report access. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+
+### Scope
+
+This is a local clinic prototype. Payments are recorded manually. GST is configurable and the portal bill is a clinic statement. There is no payment gateway, statutory filing, cost ledger or automated WhatsApp ingestion. Email delivery depends on SMTP. The availability search covers 180 days. Veterinary intervals and pricing are entered by staff.
+
+Solo contributor Mitesh Rao. Built with Odoo 20 Community and AI-assisted implementation and testing.

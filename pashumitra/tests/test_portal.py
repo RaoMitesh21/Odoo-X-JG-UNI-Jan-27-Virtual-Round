@@ -1,0 +1,66 @@
+from datetime import timedelta
+from lxml import html
+from odoo.tests.common import HttpCase, new_test_user, tagged
+from ..clinic import today
+
+
+@tagged("post_install", "-at_install")
+class PortalCase(HttpCase):
+    def test_family(self):
+        owner = new_test_user(self.env, login="pmfamily", groups="base.group_portal")
+        pet, other = self.env["pm.pet"].create(
+            [
+                dict(
+                    name=name,
+                    owner_id=partner.id,
+                    species="dog",
+                    breed="Indie",
+                    born=today(),
+                    weight=5,
+                    temperament="calm",
+                )
+                for name, partner in [
+                    ("Bruno", owner.partner_id),
+                    ("SecretPet", self.env.user.partner_id),
+                ]
+            ]
+        )
+        self.env["pm.visit"].create(
+            dict(pet_id=pet.id, weight=4, diagnosis="Healthy", symptoms="Check")
+        )
+        self.authenticate(owner.login, owner.login)
+        day = str(today() + timedelta(days=1))
+        page = self.url_open("/my/pets?day=" + day)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Healthy", page.text)
+        self.assertNotIn("SecretPet", page.text)
+        self.assertEqual(
+            self.url_open("/my/pets?pet=" + str(other.id)).status_code, 403
+        )
+        self.assertEqual(self.url_open("/clinic/overview").status_code, 403)
+        data = dict(
+            pet=str(pet.id),
+            service="vet",
+            slot="09:00",
+            day=day,
+            csrf_token=html.fromstring(page.content).xpath(
+                '//input[@name="csrf_token"]/@value'
+            )[0],
+        )
+        page = self.url_open("/my/pets", data=data)
+        self.assertIn("Reschedule", page.text)
+        self.assertEqual(len(pet.bookings), 1)
+        data.update(move=str(pet.bookings.id), slot="10:00")
+        page = self.url_open("/my/pets", data=data)
+        self.assertIn("10:00 IST", page.text)
+        self.assertEqual(len(pet.bookings), 1)
+        bill = self.env["pm.bill"].create(dict(pet_id=pet.id, service="groom"))
+        bill.action_post()
+        self.assertIn("PM-", self.url_open("/my/pets").text)
+        manager = new_test_user(
+            self.env, login="pmmanager", groups="base.group_user,pashumitra.manager"
+        )
+        self.authenticate(manager.login, manager.login)
+        report = self.url_open("/clinic/overview?period=month")
+        self.assertEqual(report.status_code, 200)
+        self.assertIn("Full grooming", report.text)

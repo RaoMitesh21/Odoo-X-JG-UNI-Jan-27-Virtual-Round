@@ -1,0 +1,200 @@
+from collections import Counter
+from datetime import datetime, timedelta, time, date
+from odoo import http
+from odoo.http import request
+from odoo.exceptions import ValidationError
+from werkzeug.exceptions import Forbidden
+from .clinic import IST, today, SERVICES, PACKS
+
+
+def slots(pet, service, day, moving):
+    """Choose one available staff/space pair for each start time in IST."""
+    start = datetime.combine(day, time(9)) - IST
+    duration = 20 if service == "vet" else 60
+    resources = (
+        request.env["pm.resource"]
+        .sudo()
+        .search([("unavailable", "=", False)], order="id")
+    )
+    staff = resources.filtered(
+        lambda r: r.kind == service
+        and (service == "vet" or pet.temperament == "calm" or r.senior)
+    )
+    rooms = resources.filtered(
+        lambda r: r.kind == ("room" if service == "vet" else "bay")
+    )
+    bookings = (
+        request.env["pm.booking"]
+        .sudo()
+        .search(
+            [
+                ("state", "!=", "cancelled"),
+                ("start_at", "<", start + timedelta(hours=11)),
+                ("end_at", ">", start),
+                ("id", "!=", moving.id or 0),
+            ]
+        )
+    )
+    result = {}
+    for minute in range(0, 661 - duration, duration):
+        at = start + timedelta(minutes=minute)
+        if at <= datetime.utcnow():
+            continue
+        busy = bookings.filtered(
+            lambda b: b.start_at < at + timedelta(minutes=duration) and b.end_at > at
+        )
+        people, spaces = staff - busy.staff_id, rooms - busy.space_id
+        if people and spaces and pet not in busy.pet_id:
+            result[(at + IST).strftime("%H:%M")] = dict(
+                start_at=at, staff_id=people[0].id, space_id=spaces[0].id
+            )
+    return result
+
+
+class Clinic(http.Controller):
+    @http.route("/my/pets", auth="user", type="http", methods=["GET", "POST"])
+    def pets(self, pet="", service="vet", day="", move="", slot="", **kw):
+        # Portal users have no model ACL. Scope every record to the signed-in partner.
+        env = request.env
+        pets = env["pm.pet"].sudo().search([("owner_id", "=", env.user.partner_id.id)])
+        selected = pets.filtered(lambda p: str(p.id) == pet) if pet else pets[:1]
+        if pet and not selected:
+            raise Forbidden()
+        moving = (
+            selected.bookings.filtered(lambda b: str(b.id) == move)
+            if selected
+            else env["pm.booking"].sudo()
+        )
+        if move:
+            if (
+                not moving
+                or moving.state != "booked"
+                or moving.bills
+                or moving.start_at <= datetime.utcnow()
+            ):
+                raise Forbidden()
+            service = moving.service
+        if service not in ("vet", "groom"):
+            raise Forbidden()
+        try:
+            chosen = date.fromisoformat(day) if day else today()
+        except ValueError:
+            chosen = today()
+        chosen = min(max(today(), chosen), today() + timedelta(days=180))
+        free = slots(selected, service, chosen, moving) if selected else {}
+        error = ""
+        if request.httprequest.method == "POST":
+            if slot not in free or not pet or day != str(chosen):
+                error = "That slot is unavailable. Choose a new time."
+            else:
+                try:
+                    with env.cr.savepoint():
+                        if moving:
+                            moving.write(free[slot])
+                        else:
+                            env["pm.booking"].sudo().create(
+                                dict(free[slot], pet_id=selected.id, service=service)
+                            )
+                    return request.redirect(
+                        f"/my/pets?pet={selected.id}&day={chosen}&service={service}"
+                    )
+                except ValidationError:
+                    error = "Booking unavailable. Refresh and select another time."
+        return request.render(
+            "pashumitra.family",
+            dict(
+                pets=pets,
+                p=selected,
+                service=service,
+                day=str(chosen),
+                free=free,
+                move=move,
+                error=error,
+                ist=IST,
+                now=datetime.utcnow(),
+                labels=dict(SERVICES + PACKS + [("shop", "Pharmacy / food")]),
+            ),
+        )
+
+    @http.route("/clinic/overview", auth="user", type="http", methods=["GET"])
+    def overview(self, period="today", **kw):
+        env = request.env
+        if not env.user.has_group("pashumitra.manager"):
+            raise Forbidden()
+        end = today()
+        start = {
+            "week": end - timedelta(days=end.weekday()),
+            "month": end.replace(day=1),
+        }.get(period, end)
+        lo, hi = (
+            datetime.combine(start, time.min) - IST,
+            datetime.combine(end + timedelta(days=1), time.min) - IST,
+        )
+        bills = env["pm.bill"].search(
+            [("state", "!=", "draft"), ("day", ">=", start), ("day", "<=", end)]
+        )
+        income, products = Counter(), Counter()
+        for b in bills:
+            if b.fee:
+                income[dict(SERVICES + PACKS)[b.service]] += b.fee
+            if b.batch_id:
+                income[
+                    "Pharmacy" if b.batch_id.kind == "medicine" else "Food"
+                ] += b.goods
+                if b.batch_id.kind == "medicine":
+                    products[b.batch_id.name] += b.units
+        enquiries = env["pm.enquiry"].search(
+            [("create_date", ">=", lo), ("create_date", "<", hi)]
+        )
+        paid = enquiries.filtered(
+            lambda e: any(
+                b.state == "paid" and b.total or b.state == "posted" and b.advance
+                for b in e.bookings.bills
+            )
+        )
+        stays = env["pm.booking"].search(
+            [
+                ("service", "=", "stay"),
+                ("state", "!=", "cancelled"),
+                ("start_at", "<", hi),
+                ("end_at", ">", lo),
+            ]
+        )
+        nights = sum(
+            max(
+                0,
+                (
+                    min(end + timedelta(days=1), (s.end_at + IST).date())
+                    - max(start, (s.start_at + IST).date())
+                ).days,
+            )
+            for s in stays
+        )
+        capacity = env["pm.resource"].search_count([("kind", "in", ["cat", "dog"])]) * (
+            (end - start).days + 1
+        )
+        dues = env["pm.bill"].search([("state", "=", "posted")])
+        batches = (
+            env["pm.batch"]
+            .search([])
+            .filtered(
+                lambda b: b.quantity <= b.minimum
+                or b.expiry <= end + timedelta(days=14)
+            )
+        )
+        return request.render(
+            "pashumitra.summary",
+            dict(
+                income=income.most_common(),
+                products=products.most_common(),
+                total=sum(income.values()),
+                dues=dues,
+                owing=sum(dues.mapped("balance")),
+                batches=batches,
+                start=start,
+                end=end,
+                occupancy=round(100 * nights / max(1, capacity)),
+                converted=len(paid),
+                leads=len(enquiries),
+            ),
+        )

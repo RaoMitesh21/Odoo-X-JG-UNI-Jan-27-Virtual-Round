@@ -1,1 +1,112 @@
-<odoo/>
+<?xml version="1.0"?>
+<odoo>
+  <template id="pets_link" inherit_id="portal.portal_my_home">
+    <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
+      <a class="btn btn-primary my-3" href="/my/pets">My pets &#xB7; Health cards and appointments</a>
+    </xpath>
+  </template>
+  <template id="family" name="My pets">
+    <t t-call="portal.portal_layout">
+      <div class="container py-4">
+        <h1>PashuMitra &#xB7; My pets</h1>
+        <p t-if="not pets">Ask the front desk to link your pets to this contact.</p>
+        <t t-if="p">
+          <div class="d-flex flex-wrap gap-2 my-3">
+            <a t-foreach="pets" t-as="other" t-att-href="'/my/pets?pet=%s'%other.id" class="btn btn-outline-primary" t-out="other.name"/>
+          </div>
+          <div class="row g-4">
+            <div class="col-lg-6">
+              <h2 t-out="p.name"/>
+              <p><span t-field="p.breed"/> &#xB7; <span t-out="p.age"/> &#xB7; Allergies: <span t-out="p.allergies or 'None recorded'"/></p>
+              <h3>Appointments and stays</h3>
+              <div class="border-bottom py-2" t-foreach="p.bookings" t-as="b"><strong t-out="labels[b.service]"/> &#xB7; <span t-out="(b.start_at+ist).strftime('%d %b %Y, %H:%M IST')"/> &#xB7; <span t-field="b.state"/>
+ <a t-if="b.service!='stay' and b.state=='booked' and b.start_at&gt;now and not b.bills" t-att-href="'/my/pets?pet=%s&amp;move=%s'%(p.id,b.id)">Reschedule</a>
+ <div t-foreach="b.tasks.filtered('photo')" t-as="task"><span t-field="task.day"/><img class="img-fluid" alt="Boarding update" t-att-src="image_data_uri(task.photo)"/></div>
+ </div>
+              <h3 class="mt-4">Health card</h3>
+              <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-field="v.day"/> &#xB7; <span t-field="v.weight"/> kg
+ <div t-field="v.symptoms"/><div t-field="v.diagnosis"/><div t-field="v.prescription"/>
+ <div t-if="v.vaccine"><span t-field="v.vaccine"/> &#xB7; Next due <span t-field="v.due"/></div>
+ </article>
+            </div>
+            <div class="col-lg-6">
+              <section class="p-4 bg-light rounded">
+                <h3 t-out="'Move appointment' if move else 'Book a visit'"/>
+                <div class="alert alert-warning" t-if="error" t-out="error"/>
+                <form action="/my/pets" method="get" class="d-flex flex-wrap gap-2">
+                  <input type="hidden" name="pet" t-att-value="p.id"/>
+                  <input type="hidden" name="move" t-att-value="move"/>
+                  <select class="form-select" name="service" aria-label="Service" t-att-disabled="move or None">
+                    <option value="vet" t-att-selected="service=='vet'">Consultation &#xB7; 20 min</option>
+                    <option value="groom" t-att-selected="service=='groom'">Grooming &#xB7; 60 min</option>
+                  </select>
+                  <input type="date" class="form-control" aria-label="Visit date" name="day" t-att-value="day"/>
+                  <button class="btn btn-primary">Find times</button>
+                </form>
+                <p class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="day"/> IST</p>
+                <form method="post" action="/my/pets" class="d-flex flex-wrap gap-2">
+                  <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                  <input type="hidden" name="pet" t-att-value="p.id"/>
+                  <input type="hidden" name="move" t-att-value="move"/>
+                  <input type="hidden" name="day" t-att-value="day"/>
+                  <input type="hidden" name="service" t-att-value="service"/>
+                  <button t-foreach="free" t-as="slot" class="btn btn-outline-primary" name="slot" t-att-value="slot" t-out="slot"/>
+                  <span t-if="not free">No slots available. Try another date.</span>
+                </form>
+              </section>
+            </div>
+          </div>
+          <h3 class="mt-4">Bills &#xB7; INR</h3>
+          <article t-foreach="p.bills.filtered(lambda b:b.state!='draft')" t-as="b" class="border rounded p-3 mb-2"><strong>PM-<span t-out="b.id"/> &#xB7; <span t-field="b.day"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service &#x20B9;<span t-field="b.fee"/> &#xB7; Pharmacy / food &#x20B9;<span t-field="b.goods"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount &#x20B9;<span t-field="b.discount"/>)</span> &#xB7; GST &#x20B9;<span t-field="b.tax"/></div>
+ Total &#x20B9;<span t-field="b.total"/> &#xB7; Advance &#x20B9;<span t-field="b.advance"/> &#xB7; <strong>Balance &#x20B9;<span t-field="b.balance"/></strong>
+ </article>
+        </t>
+      </div>
+    </t>
+  </template>
+  <record id="report_url" model="ir.actions.act_url">
+    <field name="name">Clinic overview</field>
+    <field name="url">/clinic/overview</field>
+    <field name="target">new</field>
+  </record>
+  <menuitem id="report_menu" name="Overview" parent="root" groups="pashumitra.manager" action="report_url" sequence="49"/>
+  <template id="summary" name="Clinic overview">
+    <t t-call="portal.portal_layout">
+      <div class="container py-4">
+        <h1>Clinic overview</h1>
+        <p><span t-out="start"/> &#x2013; <span t-out="end"/> &#xB7; Ahmedabad</p>
+        <nav class="btn-group mb-4">
+          <a class="btn btn-outline-primary" href="?period=today">Today</a>
+          <a class="btn btn-outline-primary" href="?period=week">This week</a>
+          <a class="btn btn-outline-primary" href="?period=month">This month</a>
+        </nav>
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3" t-foreach="[('Sales before GST','&#x20B9;%.2f'%total),('Kennel occupancy',str(occupancy)+'%'),('Paying enquiries','%s / %s'%(converted,leads)),('All outstanding','&#x20B9;%.2f'%owing)]" t-as="metric">
+            <div class="bg-light rounded p-3">
+              <span t-out="metric[0]"/>
+              <h2 t-out="metric[1]"/>
+            </div>
+          </div>
+        </div>
+        <div class="row g-4">
+          <section class="col-md-6" t-foreach="[('Sales by service &#xB7; &#x20B9;',income),('Pharmacy &#xB7; units sold',products)]" t-as="block">
+            <h3 t-out="block[0]"/>
+            <p t-if="not block[1]">No sales in this period.</p>
+            <div class="d-flex justify-content-between py-2 border-bottom" t-foreach="block[1]" t-as="line">
+              <span t-out="line[0]"/>
+              <b t-out="line[1]"/>
+            </div>
+          </section>
+          <section class="col-md-6">
+            <h3>Outstanding bills</h3>
+            <div class="py-2 border-bottom" t-foreach="dues" t-as="b">PM-<span t-out="b.id"/> &#xB7; <span t-out="b.owner_id.name"/> &#xB7; &#x20B9;<span t-field="b.balance"/></div>
+          </section>
+          <section class="col-md-6">
+            <h3>Low stock or expiry within 14 days</h3>
+            <div class="py-2 border-bottom" t-foreach="batches" t-as="lot"><span t-out="lot.display_name"/> &#xB7; <span t-out="lot.quantity"/> left &#xB7; <span t-field="lot.expiry"/></div>
+          </section>
+        </div>
+      </div>
+    </t>
+  </template>
+</odoo>

@@ -1,7 +1,29 @@
+<?xml version="1.0"?>
 <odoo>
-<record model="res.groups" id="desk"><field name="name">PashuMitra / Front desk</field></record>
-<record model="res.groups" id="vet"><field name="name">PashuMitra / Veterinarian</field></record>
-<record model="res.groups" id="care"><field name="name">PashuMitra / Caretaker</field></record>
-<record model="res.groups" id="manager"><field name="name">PashuMitra / Manager</field><field name="implied_ids" eval="[(4,ref('desk')),(4,ref('vet')),(4,ref('care'))]"/><field name="user_ids" eval="[(4,ref('base.user_admin'))]"/></record>
-
+  <record model="res.groups.privilege" id="clinic_privilege">
+    <field name="name">PashuMitra</field>
+    <field name="category_id" ref="base.module_category_services"/>
+  </record>
+  <record model="res.groups" id="desk">
+    <field name="name">PashuMitra / Front desk</field>
+    <field name="privilege_id" ref="clinic_privilege"/>
+    <field name="sequence">1</field>
+  </record>
+  <record model="res.groups" id="vet">
+    <field name="name">PashuMitra / Veterinarian</field>
+    <field name="privilege_id" ref="clinic_privilege"/>
+    <field name="sequence">2</field>
+  </record>
+  <record model="res.groups" id="care">
+    <field name="name">PashuMitra / Caretaker</field>
+    <field name="privilege_id" ref="clinic_privilege"/>
+    <field name="sequence">3</field>
+  </record>
+  <record model="res.groups" id="manager">
+    <field name="name">PashuMitra / Manager</field>
+    <field name="implied_ids" eval="[(4,ref('desk')),(4,ref('vet')),(4,ref('care'))]"/>
+    <field name="user_ids" eval="[(4,ref('base.user_admin'))]"/>
+    <field name="privilege_id" ref="clinic_privilege"/>
+    <field name="sequence">4</field>
+  </record>
 </odoo>
