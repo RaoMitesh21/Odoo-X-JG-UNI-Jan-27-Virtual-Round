@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.conf
+*.dump
+*.sql
+*.mp4
+*.mov
+.DS_Store

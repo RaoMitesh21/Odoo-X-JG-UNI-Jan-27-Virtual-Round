@@ -1,0 +1,10 @@
+{
+    'author': 'Mitesh Rao',
+    'name': 'PashuMitra',
+    'summary': 'Appointments, health cards, boarding and clinic accounts',
+    'version': '20.0.1.0.0',
+    'license': 'LGPL-3',
+    'depends': ['portal'],
+    'data': ['security/groups.xml', 'security/ir.access.csv', 'data.xml', 'views.xml', 'portal.xml'],
+    'application': True,
+}

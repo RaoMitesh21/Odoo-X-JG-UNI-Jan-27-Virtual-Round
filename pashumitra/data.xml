@@ -1,0 +1,29 @@
+<odoo>
+<data noupdate="1">
+<record model="pm.resource" id="vet1"><field name="name">Vet 1</field><field name="kind">vet</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="vet2"><field name="name">Vet 2</field><field name="kind">vet</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="vet3"><field name="name">Vet 3</field><field name="kind">vet</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="groom1"><field name="name">Groomer 1 (Senior)</field><field name="kind">groom</field><field name="senior" eval="True"/></record>
+<record model="pm.resource" id="groom2"><field name="name">Groomer 2</field><field name="kind">groom</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="groom3"><field name="name">Groomer 3</field><field name="kind">groom</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="groom4"><field name="name">Groomer 4</field><field name="kind">groom</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="room1"><field name="name">Consultation room 1</field><field name="kind">room</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="room2"><field name="name">Consultation room 2</field><field name="kind">room</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="bay1"><field name="name">Grooming bay 1</field><field name="kind">bay</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog1"><field name="name">Dog kennel 1</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog2"><field name="name">Dog kennel 2</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog3"><field name="name">Dog kennel 3</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog4"><field name="name">Dog kennel 4</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog5"><field name="name">Dog kennel 5</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog6"><field name="name">Dog kennel 6</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog7"><field name="name">Dog kennel 7</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="dog8"><field name="name">Dog kennel 8</field><field name="kind">dog</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="cat1"><field name="name">Cat kennel 1</field><field name="kind">cat</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="cat2"><field name="name">Cat kennel 2</field><field name="kind">cat</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="cat3"><field name="name">Cat kennel 3</field><field name="kind">cat</field><field name="senior" eval="False"/></record>
+<record model="pm.resource" id="cat4"><field name="name">Cat kennel 4</field><field name="kind">cat</field><field name="senior" eval="False"/></record>
+<record model="ir.cron" id="reminders">
+<field name="name">PashuMitra reminders</field><field name="model_id" ref="model_pm_bill"/>
+<field name="state">code</field><field name="code">model._alerts()</field>
+<field name="interval_number">1</field><field name="interval_type">hours</field></record></data>
+</odoo>

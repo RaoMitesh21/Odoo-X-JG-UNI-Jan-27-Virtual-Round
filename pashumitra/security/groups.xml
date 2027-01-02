@@ -1,0 +1,7 @@
+<odoo>
+<record model="res.groups" id="desk"><field name="name">PashuMitra / Front desk</field></record>
+<record model="res.groups" id="vet"><field name="name">PashuMitra / Veterinarian</field></record>
+<record model="res.groups" id="care"><field name="name">PashuMitra / Caretaker</field></record>
+<record model="res.groups" id="manager"><field name="name">PashuMitra / Manager</field><field name="implied_ids" eval="[(4,ref('desk')),(4,ref('vet')),(4,ref('care'))]"/><field name="user_ids" eval="[(4,ref('base.user_admin'))]"/></record>
+
+</odoo>
