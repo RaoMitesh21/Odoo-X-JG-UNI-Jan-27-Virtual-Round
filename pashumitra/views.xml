@@ -6,6 +6,7 @@
     <field name="model">pm.pet</field>
     <field name="arch" type="xml">
       <list>
+        <field name="photo" widget="image" options="{'size': [44, 44]}" class="o_avatar" optional="show"/>
         <field name="name"/>
         <field name="owner_id"/>
         <field name="phone"/>
@@ -40,7 +41,10 @@
     <field name="model">pm.pet</field>
     <field name="arch" type="xml">
       <form>
-        <header/>
+        <header>
+          <button name="action_invite_parent" type="object" string="Invite parent" groups="pashumitra.desk"
+                  confirm="Confirm the owner and email below. This sends a portal invitation for all pets linked to this contact."/>
+        </header>
         <sheet>
           <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <field name="photo" widget="image" class="oe_avatar"/>
@@ -49,6 +53,7 @@
               <field name="name"/>
               <field name="owner_id"/>
               <field name="phone"/>
+              <field name="owner_email" string="Parent email"/>
               <field name="species"/>
               <field name="breed"/>
               <field name="born"/>
@@ -547,4 +552,25 @@
       </search>
     </field>
   </record>
+  <record id="register_family_form" model="ir.ui.view">
+    <field name="name">pm.register.family.form</field>
+    <field name="model">pm.register.family</field>
+    <field name="arch" type="xml">
+      <form>
+        <p>For an existing family, open Pets and select their owner instead.</p>
+        <group><field name="name"/><field name="email"/><field name="phone"/></group>
+        <footer>
+          <button name="action_register" type="object" string="Save parent and add pet" class="btn-primary"/>
+          <button string="Cancel" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="register_family" model="ir.actions.act_window">
+    <field name="name">Register parent</field>
+    <field name="res_model">pm.register.family</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+  <menuitem id="register_family_menu" parent="root" action="register_family" groups="pashumitra.desk" sequence="6"/>
 </odoo>

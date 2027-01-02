@@ -26,6 +26,7 @@ createdb -h 127.0.0.1 -U odoo pashumitra_dev
 python odoo-bin -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" -i pashumitra --without-demo=all --stop-after-init --no-http
 # Optional fictional records, once on an empty clinic
 python odoo-bin shell -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --no-http < "$REPO/scripts/demo.py"
+python odoo-bin shell -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --no-http < "$REPO/scripts/dog_photos.py"
 python odoo-bin -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --http-interface=127.0.0.1 --http-port=8079 --db-filter='^pashumitra_dev$'
 ```
 
@@ -33,7 +34,7 @@ Open http://127.0.0.1:8079/web/login and secure the new administrator account. F
 
 ### Roles and data
 
-Under Settings → Users, assign internal users their PashuMitra privilege. The installation administrator has Manager. Use the contact's Grant Portal Access action for the family, with an inbox you control. The example.invalid demo addresses are deliberately undeliverable.
+Under Settings → Users, assign internal users their PashuMitra privilege. The installation administrator has Manager. Front desk or Manager can choose **Register parent**, save the contact, then complete the pet form. For another pet, use **Pets → New** and select the existing owner. Verify the email and choose **Invite parent** once per family. This grants portal access to all pets on that contact. Invitation delivery requires outgoing mail and a reachable server URL. The example.invalid demo addresses are deliberately undeliverable.
 
 | Role | Workflow | Verification |
 | --- | --- | --- |
@@ -58,7 +59,7 @@ createdb -h 127.0.0.1 -U odoo pashumitra_check
 python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 17 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+The 18 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
 
 ### Scope
 

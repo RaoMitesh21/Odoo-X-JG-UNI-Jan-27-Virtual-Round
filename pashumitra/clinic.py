@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta
 from psycopg2.errors import ExclusionViolation
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tools import email_normalize
 
 IST = timedelta(hours=5, minutes=30)
 SPECIES = [("dog", "Dog"), ("cat", "Cat")]
@@ -36,6 +37,43 @@ class Pet(models.Model):
     bookings = fields.One2many("pm.booking", "pet_id")
     visits = fields.One2many("pm.visit", "pet_id")
     bills = fields.One2many("pm.bill", "pet_id")
+
+    owner_email = fields.Char(related="owner_id.email")
+
+    def action_invite_parent(self):
+        self.ensure_one()
+        if not self.env.user.has_group("pashumitra.desk"):
+            raise AccessError("Only the front desk can invite parents.")
+        self.check_access("write")
+        parent = self.owner_id
+        parent.check_access("read")
+        email = email_normalize(parent.email)
+        if not email or parent.is_company or not parent.active:
+            raise ValidationError("Select an active individual with a valid email.")
+        users = self.env["res.users"].with_context(active_test=False).sudo()
+        if users.search_count(
+            ["|", ("partner_id", "=", parent.id), ("login", "=ilike", email)]
+        ):
+            raise ValidationError(
+                "An account already exists. Ask an administrator to review access."
+            )
+        wizard = (
+            self.env["portal.wizard"]
+            .with_context({})
+            .sudo()
+            .create({"partner_ids": [fields.Command.set([parent.id])]})
+        )
+        wizard.user_ids.ensure_one().action_grant_access()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": "Parent portal access granted",
+                "message": email,
+                "type": "success",
+                "sticky": False,
+            },
+        }
 
     @api.depends("born")
     def _age(self):
@@ -487,3 +525,39 @@ class Visit(models.Model):
                 if v.vaccine and v.day
                 else False
             )
+
+
+class RegisterFamily(models.TransientModel):
+    _name = "pm.register.family"
+    _description = "Register pet parent"
+
+    name = fields.Char(required=True, string="Parent name")
+    email = fields.Char(required=True)
+    phone = fields.Char(required=True)
+
+    def action_register(self):
+        self.ensure_one()
+        self.check_access("read")
+        if not self.env.user.has_group("pashumitra.desk"):
+            raise AccessError("Only the front desk can register families.")
+        email = email_normalize(self.email)
+        if not email or not self.name.strip() or not self.phone.strip():
+            raise ValidationError("Enter a name, phone and valid email address.")
+        contacts = self.env["res.partner"].with_context({}).sudo()
+        if contacts.with_context(active_test=False).search_count(
+            [("email_normalized", "=", email)]
+        ):
+            raise ValidationError(
+                "This email already exists. Select the existing owner in Pets or ask an administrator."
+            )
+        parent = contacts.create(
+            {"name": self.name.strip(), "email": email, "phone": self.phone.strip()}
+        )
+        return dict(
+            type="ir.actions.act_window",
+            name="Add pet",
+            res_model="pm.pet",
+            views=[(False, "form")],
+            target="current",
+            context={"default_owner_id": parent.id},
+        )

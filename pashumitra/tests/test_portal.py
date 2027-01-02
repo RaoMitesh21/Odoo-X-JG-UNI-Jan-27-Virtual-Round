@@ -87,7 +87,11 @@ class PortalCase(HttpCase):
     def _check_header(self, response):
         doc = html.fromstring(response.content)
         self.assertEqual(
-            doc.xpath("//header//img/@src"), ["/pashumitra/static/description/icon.png"]
+            len(doc.xpath("//header//img[contains(@class,'pm-profile')]")), 1
+        )
+        self.assertEqual(
+            doc.xpath("//header//picture/img/@src"),
+            ["/pashumitra/static/description/icon.png"],
         )
         self.assertEqual(
             len(doc.xpath("//picture[source[contains(@srcset,'pashumitra')]]")), 1

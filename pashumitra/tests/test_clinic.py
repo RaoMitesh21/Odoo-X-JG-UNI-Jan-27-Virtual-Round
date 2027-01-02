@@ -429,3 +429,36 @@ class ClinicCase(TransactionCase):
         new = self.env["pm.visit"].create(dict(vals, vaccine="booster"))
         self.assertFalse(old._latest_vaccines())
         self.assertEqual((old | new)._latest_vaccines(), new)
+
+    def test_parent_registration(self):
+        from unittest.mock import patch
+
+        registration = (
+            self.env["pm.register.family"]
+            .with_user(self.desk)
+            .create(
+                dict(name="New parent", phone="1234567890", email="family@example.com")
+            )
+        )
+        parent_id = registration.action_register()["context"]["default_owner_id"]
+        with self.assertRaises(ValidationError):
+            registration.action_register()
+        pet = self.pets[0]
+        pet.owner_id = parent_id
+        with self.assertRaises(AccessError):
+            pet.with_user(
+                new_test_user(
+                    self.env, login="clinicvet", groups="base.group_user,pashumitra.vet"
+                )
+            ).action_invite_parent()
+        with patch.object(type(self.env["portal.wizard.user"]), "_send_email") as send:
+            pet.action_invite_parent()
+            send.assert_called_once()
+            with self.assertRaises(ValidationError):
+                pet.action_invite_parent()
+        account = self.env["res.users"].search([("partner_id", "=", parent_id)])
+        self.assertTrue(account.has_group("base.group_portal"))
+        self.assertFalse(account.has_group("base.group_user"))
+        self.assertFalse(
+            self.env["res.users"].with_user(self.desk).has_access("create")
+        )
