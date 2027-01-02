@@ -105,6 +105,13 @@ class Clinic(http.Controller):
             dict(
                 pets=pets,
                 p=selected,
+                due_soon=selected.visits.filtered(
+                    lambda v: v.due and v.due <= today() + timedelta(days=7)
+                ),
+                next_day=selected.bookings.filtered(
+                    lambda b: b.state == "booked"
+                    and (b.start_at + IST).date() == today() + timedelta(days=1)
+                ),
                 service=service,
                 day=str(chosen),
                 free=free,
@@ -137,10 +144,15 @@ class Clinic(http.Controller):
         for b in bills:
             if b.fee:
                 income[dict(SERVICES + PACKS)[b.service]] += b.fee
+            for line in b.lines:
+                medicine = line.batch_id.kind == "medicine"
+                income["Pharmacy" if medicine else "Food"] += line.net
+                if medicine:
+                    products[line.batch_id.name] += line.units
             if b.batch_id:
                 income[
                     "Pharmacy" if b.batch_id.kind == "medicine" else "Food"
-                ] += b.goods
+                ] += b.goods - sum(b.lines.mapped("net"))
                 if b.batch_id.kind == "medicine":
                     products[b.batch_id.name] += b.units
         enquiries = env["pm.enquiry"].search(
@@ -185,6 +197,11 @@ class Clinic(http.Controller):
         return request.render(
             "pashumitra.summary",
             dict(
+                period=period,
+                due_soon=env["pm.visit"].search(
+                    [("due", "!=", False), ("due", "<=", end + timedelta(days=7))],
+                    order="due",
+                ),
                 income=income.most_common(),
                 products=products.most_common(),
                 total=sum(income.values()),
@@ -198,3 +215,14 @@ class Clinic(http.Controller):
                 leads=len(enquiries),
             ),
         )
+
+    @http.route("/clinic/bill/<int:bill_id>", auth="user", type="http", methods=["GET"])
+    def statement(self, bill_id, **kw):
+        env = request.env
+        domain = [("id", "=", bill_id), ("state", "!=", "draft")]
+        if not env.user.has_group("pashumitra.desk"):
+            domain.append(("pet_id.owner_id", "=", env.user.partner_id.id))
+        bill = env["pm.bill"].sudo().search(domain, limit=1)
+        if not bill:
+            raise Forbidden()
+        return request.render("pashumitra.statement", {"b": bill})

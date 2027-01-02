@@ -61,6 +61,12 @@ class PortalCase(HttpCase):
         bill = self.env["pm.bill"].create(dict(pet_id=pet.id, service="groom"))
         bill.action_post()
         self.assertIn("PM-", self.url_open("/my/pets").text)
+        statement = self.url_open(f"/clinic/bill/{bill.id}")
+        self.assertEqual(statement.status_code, 200)
+        self.assertIn("Print / Save PDF", statement.text)
+        foreign = self.env["pm.bill"].create(dict(pet_id=other.id, service="groom"))
+        foreign.action_post()
+        self.assertEqual(self.url_open(f"/clinic/bill/{foreign.id}").status_code, 403)
         manager = new_test_user(
             self.env, login="pmmanager", groups="base.group_user,pashumitra.manager"
         )
@@ -74,5 +80,9 @@ class PortalCase(HttpCase):
 
     def _check_header(self, response):
         doc = html.fromstring(response.content)
-        self.assertEqual(doc.xpath("//header//img/@src"), ["/pashumitra/static/description/icon.png"])
-        self.assertEqual(len(doc.xpath("//picture[source[contains(@srcset,'pashumitra')]]")), 1)
+        self.assertEqual(
+            doc.xpath("//header//img/@src"), ["/pashumitra/static/description/icon.png"]
+        )
+        self.assertEqual(
+            len(doc.xpath("//picture[source[contains(@srcset,'pashumitra')]]")), 1
+        )

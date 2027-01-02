@@ -30,6 +30,8 @@
           <div class="row g-4">
             <div class="col-lg-6">
               <h2 t-out="p.name"/>
+              <div class="alert alert-warning" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> due <span t-field="v.due"/> · Contact the front desk to arrange a visit.</div>
+              <div class="alert alert-info" t-foreach="next_day" t-as="a">Tomorrow · <span t-out="labels[a.service]"/> at <span t-out="(a.start_at+ist).strftime('%H:%M')"/> IST</div>
               <p><span t-field="p.breed"/> &#xB7; <span t-out="p.age"/> &#xB7; Allergies: <span t-out="p.allergies or 'None recorded'"/></p>
               <h3>Appointments and stays</h3>
               <div class="border-bottom py-2" t-foreach="p.bookings" t-as="b"><strong t-out="labels[b.service]"/> &#xB7; <span t-out="(b.start_at+ist).strftime('%d %b %Y, %H:%M IST')"/> &#xB7; <span t-field="b.state"/>
@@ -72,6 +74,7 @@
           <h3 class="mt-4">Bills &#xB7; INR</h3>
           <article t-foreach="p.bills.filtered(lambda b:b.state!='draft')" t-as="b" class="border rounded p-3 mb-2"><strong>PM-<span t-out="b.id"/> &#xB7; <span t-field="b.day"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service &#x20B9;<span t-field="b.fee"/> &#xB7; Pharmacy / food &#x20B9;<span t-field="b.goods"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount &#x20B9;<span t-field="b.discount"/>)</span> &#xB7; GST &#x20B9;<span t-field="b.tax"/></div>
  Total &#x20B9;<span t-field="b.total"/> &#xB7; Advance &#x20B9;<span t-field="b.advance"/> &#xB7; <strong>Balance &#x20B9;<span t-field="b.balance"/></strong>
+ <div class="mt-2"><a t-att-href="'/clinic/bill/%s'%b.id" target="_blank">View and print itemized bill</a></div>
  </article>
         </t>
       </div>
@@ -88,16 +91,16 @@
       <div class="container py-4">
         <h1>Clinic overview</h1>
         <p><span t-out="start"/> &#x2013; <span t-out="end"/> &#xB7; Ahmedabad</p>
-        <nav class="btn-group mb-4">
-          <a class="btn btn-outline-primary" href="?period=today">Today</a>
-          <a class="btn btn-outline-primary" href="?period=week">This week</a>
-          <a class="btn btn-outline-primary" href="?period=month">This month</a>
+        <nav class="d-flex flex-wrap gap-2 mb-4">
+          <a t-att-class="'btn btn-primary' if period=='today' else 'btn btn-outline-primary'" href="?period=today">Today</a>
+          <a t-att-class="'btn btn-primary' if period=='week' else 'btn btn-outline-primary'" href="?period=week">This week</a>
+          <a t-att-class="'btn btn-primary' if period=='month' else 'btn btn-outline-primary'" href="?period=month">This month</a>
         </nav>
         <div class="row g-3 mb-4">
           <div class="col-sm-6 col-lg-3" t-foreach="[('Sales before GST','&#x20B9;%.2f'%total),('Kennel occupancy',str(occupancy)+'%'),('Paying enquiries','%s / %s'%(converted,leads)),('All outstanding','&#x20B9;%.2f'%owing)]" t-as="metric">
-            <div class="bg-light rounded p-3">
+            <div class="rounded p-3 h-100" style="background:#edf7f5;color:#005451;border-top:4px solid #00756f">
               <span t-out="metric[0]"/>
-              <h2 t-out="metric[1]"/>
+              <h2 class="fs-3 mt-2 text-break" t-out="metric[1]"/>
             </div>
           </div>
         </div>
@@ -105,19 +108,58 @@
           <section class="col-md-6" t-foreach="[('Sales by service &#xB7; &#x20B9;',income),('Pharmacy &#xB7; units sold',products)]" t-as="block">
             <h3 t-out="block[0]"/>
             <p t-if="not block[1]">No sales in this period.</p>
-            <div class="d-flex justify-content-between py-2 border-bottom" t-foreach="block[1]" t-as="line">
+            <div t-foreach="block[1]" t-as="line">
+              <div class="d-flex justify-content-between gap-2 py-2">
               <span t-out="line[0]"/>
-              <b t-out="line[1]"/>
+              <b t-out="'%.2f'%line[1] if block_index==0 else line[1]"/>
+              </div>
+              <div class="rounded bg-light mb-2" style="height:8px">
+                <div class="rounded h-100" t-att-style="'background:#00756f;width:'+str(round(100*line[1]/(block[1][0][1] or 1)))+'%'"/>
+              </div>
             </div>
           </section>
           <section class="col-md-6">
-            <h3>Outstanding bills</h3>
+            <h3>Outstanding bills</h3><p t-if="not dues">All bills settled.</p>
             <div class="py-2 border-bottom" t-foreach="dues" t-as="b">PM-<span t-out="b.id"/> &#xB7; <span t-out="b.owner_id.name"/> &#xB7; &#x20B9;<span t-field="b.balance"/></div>
           </section>
           <section class="col-md-6">
-            <h3>Low stock or expiry within 14 days</h3>
+            <h3>Low stock or expiry within 14 days</h3><p t-if="not batches">No stock alerts.</p>
             <div class="py-2 border-bottom" t-foreach="batches" t-as="lot"><span t-out="lot.display_name"/> &#xB7; <span t-out="lot.quantity"/> left &#xB7; <span t-field="lot.expiry"/></div>
           </section>
+          <section class="col-12">
+            <h3>Vaccines overdue or due within 7 days</h3>
+            <p t-if="not due_soon">No upcoming boosters.</p>
+            <div class="border-bottom py-2 d-flex gap-3 flex-wrap" t-foreach="due_soon" t-as="v">
+              <strong t-out="v.pet_id.name"/><span t-out="v.vaccine"/><span t-field="v.due"/>
+            </div>
+          </section>
+        </div>
+      </div>
+    </t>
+  </template>
+  <template id="statement" name="Clinic statement">
+    <t t-call="web.layout">
+      <t t-set="head"><t t-call-assets="web.assets_frontend" t-js="false"/></t>
+      <div style="max-width:760px;margin:auto;padding:24px;color:#143e40">
+        <t t-call="pashumitra.clinic_logo"/>
+        <button class="btn btn-primary d-print-none float-end" onclick="window.print()">Print / Save PDF</button>
+        <h2>Clinic bill PM-<span t-out="b.id"/></h2>
+        <p><span t-field="b.day"/> · <span t-out="b.owner_id.name"/> · <strong t-out="b.pet_id.name"/></p>
+        <table class="table">
+          <thead><tr><th>Item</th><th>Qty</th><th>GST %</th><th class="text-end">Net ₹</th></tr></thead>
+          <tbody>
+            <tr t-if="b.service != 'shop'"><td><span t-field="b.service"/> <span t-if="b.coverage" t-field="b.coverage"/></td><td t-out="b.booking_id.nights if b.service=='stay' else 1"/><td><span t-field="b.gst"/></td><td class="text-end"><span t-field="b.fee"/></td></tr>
+            <tr t-if="b.batch_id"><td t-out="b.batch_id.display_name"/><td t-out="b.units"/><td><span t-field="b.item_gst"/></td><td class="text-end" t-out="'%.2f'%(b.goods-sum(b.lines.mapped('net')))"/></tr>
+            <tr t-foreach="b.lines" t-as="line"><td><span t-out="line.batch_id.display_name"/> · ₹<span t-field="line.price"/> each</td><td t-out="line.units"/><td><span t-field="line.rate"/></td><td class="text-end"><span t-field="line.net"/></td></tr>
+          </tbody>
+        </table>
+        <p t-if="b.discount">Discount already applied ₹<span t-field="b.discount"/></p>
+        <div class="text-end">
+          <p>GST ₹<span t-field="b.tax"/></p>
+          <h4>Total ₹<span t-field="b.total"/></h4>
+          <p t-if="b.advance">Advance via <span t-field="b.method"/> ₹<span t-field="b.advance"/></p>
+          <p t-if="b.state=='paid' and b.total>b.advance">Final payment via <span t-field="b.balance_method"/> ₹<span t-out="'%.2f'%(b.total-b.advance)"/></p>
+          <h4>Balance ₹<span t-field="b.balance"/></h4>
         </div>
       </div>
     </t>

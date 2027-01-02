@@ -45,9 +45,9 @@ Under Settings → Users, assign internal users their PashuMitra privilege. The 
 
 The calendar uses 20-minute consultations and 60-minute grooming slots between 09:00 and 20:00 IST. Anxious or reactive pets require the senior groomer for grooming. Off-duty flags block new allocations. Reassign existing appointments manually. PostgreSQL exclusion constraints protect half-open time intervals even across sessions. Transaction locks reject competing saves. A retry at the exact end time is valid.
 
-Billing supports one service and one product batch per bill. Use a separate shop bill for additional batches. Enter the consultation price and tax percentages explicitly. A paid ₹4,500 Puppy Starter Pack allows three core vaccinations, two checks, one deworming and one beginner bath. A paid ₹8,000 wellness plan allows general consultations, one annual booster and 10% off pharmacy goods for 365 days. Choose the coverage when redeeming a benefit. Full grooming costs ₹1,500 and boarding costs ₹900 per 24-hour night.
+Billing supports one service and multiple product batches per bill. Add rows under Pharmacy and pet food. Unit prices are captured on selection. Stock is checked across all rows before any deduction. Choose Print bill after issue or use the family portal to print or save the statement as PDF. Earlier single-batch bills remain readable. Enter the consultation price and tax percentages explicitly. A paid ₹4,500 Puppy Starter Pack allows three core vaccinations, two checks, one deworming and one beginner bath. A paid ₹8,000 wellness plan allows general consultations, one annual booster and 10% off pharmacy goods for 365 days. Choose the coverage when redeeming a benefit. Full grooming costs ₹1,500 and boarding costs ₹900 per 24-hour night.
 
-The hourly scheduled action queues email for tomorrow’s appointments, vaccines due within seven days, and low stock or batches expiring within 14 days. Configure outgoing mail for delivery. Reports use pre-tax issued sales, booked kennel nights divided by capacity, pharmacy units and enquiries created in the selected period with a paid bill or advance. Outstanding balances include all dates.
+The hourly scheduled action queues email for tomorrow’s appointments, vaccines due within seven days, and low stock or batches expiring within 14 days. Assign working email addresses to clinic staff and parents. Configure outgoing mail and enable cron for delivery. Dashboard and parent reminders are also available without SMTP. Reports use pre-tax issued sales, booked kennel nights divided by capacity, pharmacy units and enquiries created in the selected period with a paid bill or advance. Outstanding balances include all dates.
 
 ### Verification
 
@@ -58,7 +58,7 @@ createdb -h 127.0.0.1 -U odoo pashumitra_check
 python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 11 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, and signed-in HTTP booking, rescheduling and report access. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+The 14 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
 
 ### Scope
 

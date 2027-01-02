@@ -308,6 +308,7 @@
     <field name="arch" type="xml">
       <form>
         <header>
+          <button name="action_statement" string="Print bill" type="object" invisible="state == 'draft'"/>
           <button name="action_half" type="object" string="50% advance" invisible="state != 'draft'" class="btn-primary"/>
           <button name="action_post" type="object" string="Issue bill" invisible="state != 'draft'" class="btn-primary"/>
           <button name="action_pay" type="object" string="Collect balance" invisible="state != 'posted'" class="btn-primary"/>
@@ -315,7 +316,7 @@
         </header>
         <sheet>
           <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
-          <div class="alert alert-info" role="alert" invisible="state != 'draft'">Amounts in INR. Enter the applicable GST rates before issuing. Use a separate bill for each additional stock batch.</div>
+          <div class="alert alert-info" role="alert" invisible="state != 'draft'">Amounts in INR. Enter the applicable GST rates before issuing. Add one product row for each batch.</div>
           <group>
             <group>
               <field name="pet_id" readonly="state != 'draft'"/>
@@ -325,7 +326,7 @@
               <field name="service" readonly="state != 'draft'"/>
               <field name="consultation" readonly="state != 'draft'" invisible="service != 'vet'"/>
               <field name="coverage" readonly="state != 'draft'" invisible="service not in ['vet','groom']"/>
-              <field name="batch_id" readonly="state != 'draft'"/>
+              <field name="batch_id" invisible="not batch_id" readonly="state != 'draft'"/>
               <field name="units" readonly="state != 'draft'" invisible="not batch_id"/>
               <field name="gst" readonly="state != 'draft'"/>
               <field name="item_gst" readonly="state != 'draft'" invisible="not batch_id"/>
@@ -342,6 +343,16 @@
               <field name="balance_method" readonly="state == 'paid'"/>
             </group>
           </group>
+          <separator string="Pharmacy and pet food"/>
+          <field name="lines" readonly="state != 'draft'">
+            <list editable="bottom">
+              <field name="batch_id" options="{'no_create':True}"/>
+              <field name="units"/>
+              <field name="price"/>
+              <field name="rate"/>
+              <field name="net"/>
+            </list>
+          </field>
         </sheet>
       </form>
     </field>

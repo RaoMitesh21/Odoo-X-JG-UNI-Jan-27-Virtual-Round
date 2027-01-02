@@ -20,6 +20,7 @@ class Batch(models.Model):
     minimum = fields.Integer(default=5, required=True)
     price = fields.Float(required=True)
     alerted = fields.Boolean()
+    expiry_alerted = fields.Boolean()
     _unique = models.Constraint("UNIQUE(name, lot)", "Batch already registered.")
     _limits = models.Constraint(
         "CHECK(quantity >= 0 AND minimum >= 0 AND price > 0)",
@@ -32,8 +33,25 @@ class Batch(models.Model):
             b.display_name = f"{b.name} • {b.lot}"
 
     def write(self, vals):
+        if {"name", "kind", "lot"} & vals.keys() and (
+            self.env["pm.bill"].sudo().search_count([("batch_id", "in", self.ids)])
+            or self.env["pm.bill.line"]
+            .sudo()
+            .search_count([("batch_id", "in", self.ids)])
+        ):
+            raise ValidationError(
+                "Keep billed product identities unchanged. Add a new batch."
+            )
         if {"expiry", "quantity", "minimum"} & vals.keys():
-            vals["alerted"] = False
+            for batch in self:
+                previous = batch.quantity <= batch.minimum
+                current = vals.get("quantity", batch.quantity) <= vals.get(
+                    "minimum", batch.minimum
+                )
+                if "expiry" in vals:
+                    super(Batch, batch).write({"expiry_alerted": False})
+                if current != previous:
+                    super(Batch, batch).write({"alerted": False})
         return super().write(vals)
 
 
@@ -83,6 +101,7 @@ class Bill(models.Model):
         required=True,
     )
     balance = fields.Float(compute="_balance", store=True, string="Due ₹")
+    lines = fields.One2many("pm.bill.line", "bill_id", string="Products")
     _booking = models.Constraint(
         "UNIQUE(booking_id)", "This booking already has a bill."
     )
@@ -98,6 +117,10 @@ class Bill(models.Model):
         "pet_id",
         "day",
         "coverage",
+        "lines.price",
+        "lines.units",
+        "lines.rate",
+        "lines.batch_id",
     )
     def _amounts(self):
         for b in self:
@@ -114,9 +137,20 @@ class Bill(models.Model):
                 else 0
             )
             b.fee = 0 if plan and b.coverage else fee
+            product_tax = (goods - off) * b.item_gst
+            for line in b.lines:
+                amount = line.units * line.price
+                reduction = (
+                    round(amount * 0.1, 2)
+                    if plan.service == "annual" and line.batch_id.kind == "medicine"
+                    else 0
+                )
+                goods += amount
+                off += reduction
+                product_tax += (amount - reduction) * line.rate
             b.discount = off
             b.goods = goods - off
-            b.tax = round((b.goods * b.item_gst + b.fee * b.gst) / 100, 2)
+            b.tax = round((product_tax + b.fee * b.gst) / 100, 2)
             b.total = round(b.fee + b.goods + b.tax, 2)
 
     def _plan(self):
@@ -175,6 +209,13 @@ class Bill(models.Model):
                 )
         return super().write(vals)
 
+    def action_statement(self):
+        self.ensure_one()
+        self.check_access("read")
+        return dict(
+            type="ir.actions.act_url", url=f"/clinic/bill/{self.id}", target="new"
+        )
+
     def action_half(self):
         self.ensure_one()
         self.advance = round(self.total / 2, 2)
@@ -196,7 +237,7 @@ class Bill(models.Model):
             raise ValidationError("Match the active booking, pet and service.")
         if self.service == "stay" and not self.booking_id:
             raise ValidationError("Select the boarding reservation.")
-        if self.service == "shop" and not self.batch_id:
+        if self.service == "shop" and not self.batch_id and not self.lines:
             raise ValidationError("Choose the product batch.")
         if (
             self.units <= 0
@@ -233,12 +274,20 @@ class Bill(models.Model):
             not self.fee and not self.coverage and self.service == "vet"
         ):
             raise ValidationError("Check the consultation charge and advance amount.")
-        batch = self.batch_id
-        if batch:
-            if batch.expiry < today() or batch.quantity < self.units:
-                raise ValidationError("Select an unexpired batch with enough stock.")
-            # Only a validated bill may decrement stock for the front desk.
-            batch.sudo().write({"quantity": batch.quantity - self.units})
+        quantities = {}
+        if self.batch_id:
+            quantities[self.batch_id] = self.units
+        for line in self.lines:
+            if line.units <= 0 or not 0 <= line.rate <= 100:
+                raise ValidationError("Check product quantities and tax rates.")
+            quantities[line.batch_id] = quantities.get(line.batch_id, 0) + line.units
+        for batch, count in quantities.items():
+            if batch.expiry < today() or batch.quantity < count:
+                raise ValidationError(
+                    f"{batch.display_name}: expired or insufficient stock."
+                )
+        for batch, count in sorted(quantities.items(), key=lambda pair: pair[0].id):
+            batch.sudo().write({"quantity": batch.quantity - count})
         super().write(dict(state="posted" if self.balance else "paid", plan_id=plan.id))
 
     def action_pay(self):
@@ -300,14 +349,87 @@ class Bill(models.Model):
                 "alerted",
             )
         for batch in self.env["pm.batch"].search([("alerted", "=", False)]):
-            if batch.quantity <= batch.minimum or batch.expiry <= today() + timedelta(
-                days=14
-            ):
+            if batch.quantity <= batch.minimum:
                 notify(
                     batch,
                     manager,
-                    escape(
-                        f"{batch.display_name}: {batch.quantity} left, expires {batch.expiry}."
-                    ),
+                    escape(f"Low stock: {batch.display_name}, {batch.quantity} left."),
                     "alerted",
                 )
+        for batch in self.env["pm.batch"].search(
+            [
+                ("expiry_alerted", "=", False),
+                ("expiry", "<=", today() + timedelta(days=14)),
+            ]
+        ):
+            notify(
+                batch,
+                manager,
+                escape(
+                    f"Expiry warning: {batch.display_name}, expires {batch.expiry}."
+                ),
+                "expiry_alerted",
+            )
+
+
+class BillLine(models.Model):
+    _name = "pm.bill.line"
+    _description = "Clinic product line"
+    _rec_name = "batch_id"
+
+    bill_id = fields.Many2one("pm.bill", required=True, ondelete="cascade")
+    batch_id = fields.Many2one("pm.batch", required=True, ondelete="restrict")
+    units = fields.Integer(default=1, required=True)
+    rate = fields.Float(string="GST %", required=True, default=0)
+    price = fields.Float(readonly=True, string="Unit price ₹")
+    net = fields.Float(compute="_net", string="Before GST ₹")
+    _valid = models.Constraint(
+        "CHECK(units>0 AND rate BETWEEN 0 AND 100)", "Check quantity and GST rate."
+    )
+
+    @api.onchange("batch_id")
+    def _price(self):
+        self.price = self.batch_id.price
+
+    @api.depends(
+        "price",
+        "units",
+        "bill_id.pet_id",
+        "bill_id.day",
+        "bill_id.coverage",
+        "bill_id.plan_id",
+    )
+    def _net(self):
+        for line in self:
+            b = line.bill_id
+            plan = b.plan_id if b.state in ("posted", "paid") else b._plan()
+            gross = line.units * line.price
+            line.net = gross - (
+                round(gross * 0.1, 2)
+                if plan.service == "annual" and line.batch_id.kind == "medicine"
+                else 0
+            )
+
+    def _check_draft(self):
+        if any(b.state != "draft" for b in self.bill_id):
+            raise ValidationError("Issued bill lines cannot be changed.")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            vals["price"] = self.env["pm.batch"].browse(vals["batch_id"]).price
+        lines = super().create(vals_list)
+        lines._check_draft()
+        return lines
+
+    def write(self, vals):
+        self._check_draft()
+        if "bill_id" in vals or "price" in vals:
+            raise ValidationError("Select a stock batch to set the price.")
+        if vals.get("batch_id"):
+            vals["price"] = self.env["pm.batch"].browse(vals["batch_id"]).price
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_draft()
+        return super().unlink()

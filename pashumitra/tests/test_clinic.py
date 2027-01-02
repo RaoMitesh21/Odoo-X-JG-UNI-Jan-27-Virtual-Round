@@ -215,13 +215,26 @@ class ClinicCase(TransactionCase):
 
         for number in range(1, 8):
             guest = self.pets[0].copy({"name": f"Guest {number}"})
-            self.book.create({
-                "pet_id": guest.id, "service": "stay", "start_at": self.start,
-                "nights": 3, "space_id": self.env.ref(f"pashumitra.dog{number}").id,
-            })
-        lead = self.env["pm.enquiry"].with_user(self.desk).create({
-            "pet_id": self.pets[0].id, "channel": "call", "service": "stay",
-        })
+            self.book.create(
+                {
+                    "pet_id": guest.id,
+                    "service": "stay",
+                    "start_at": self.start,
+                    "nights": 3,
+                    "space_id": self.env.ref(f"pashumitra.dog{number}").id,
+                }
+            )
+        lead = (
+            self.env["pm.enquiry"]
+            .with_user(self.desk)
+            .create(
+                {
+                    "pet_id": self.pets[0].id,
+                    "channel": "call",
+                    "service": "stay",
+                }
+            )
+        )
         kennel = self.env.ref("pashumitra.dog8")
         with Form(self.book.with_context(**lead.action_book()["context"])) as form:
             form.start_at = self.start
@@ -236,7 +249,9 @@ class ClinicCase(TransactionCase):
         self.assertEqual((bill.total, bill.advance, bill.balance), (2700, 1350, 1350))
         stay.action_start()
         self.assertEqual(len(stay.tasks), 3)
-        care = new_test_user(self.env, login="shift", groups="base.group_user,pashumitra.care")
+        care = new_test_user(
+            self.env, login="shift", groups="base.group_user,pashumitra.care"
+        )
         task = stay.tasks[0].with_user(care)
         self.assertEqual(task.diet, "No chicken")
         task.write({"breakfast": True})
@@ -252,3 +267,119 @@ class ClinicCase(TransactionCase):
         self.env.invalidate_all()
         self.assertTrue(task.breakfast)
         self.assertEqual((stay.state, bill.state, bill.balance), ("done", "paid", 0))
+
+    def test_mixed_bill(self):
+        def batch(kind):
+            return self.env["pm.batch"].create(
+                dict(
+                    name=kind,
+                    lot="Test",
+                    kind=kind,
+                    quantity=3,
+                    price=100,
+                    expiry=today(),
+                )
+            )
+
+        drug, food = batch("medicine"), batch("food")
+        plan = self.bill.create(dict(pet_id=self.pets[0].id, service="annual"))
+        plan.action_post()
+        plan.action_pay()
+        sale = self.bill.create(
+            dict(
+                pet_id=self.pets[0].id,
+                service="shop",
+                lines=[
+                    (0, 0, dict(batch_id=drug.id, units=2, rate=10)),
+                    (0, 0, dict(batch_id=food.id, units=4, rate=5)),
+                ],
+            )
+        )
+        with self.assertRaises(ValidationError):
+            sale.action_post()
+        self.assertEqual((drug.quantity, food.quantity), (3, 3))
+        sale.lines[1].units = 1
+        sale.action_post()
+        self.assertEqual((drug.quantity, food.quantity), (1, 2))
+        self.assertEqual((sale.total, sale.discount, sale.tax), (303, 20, 23))
+        drug.price = 500
+        self.assertEqual(sale.lines[0].net, 180)
+        with self.assertRaises(ValidationError):
+            sale.lines[0].unlink()
+        with self.assertRaises(ValidationError):
+            sale.lines[1].write({"units": 3})
+
+    def test_alert_recipients(self):
+        b = self.reserve()
+        parent = self.env["res.partner"].create(
+            {"name": "Test parent", "email": "parent@example.invalid"}
+        )
+        self.pets[1].owner_id = parent
+        visit = self.env["pm.visit"].create(
+            dict(
+                pet_id=self.pets[1].id,
+                weight=5,
+                symptoms="Check",
+                diagnosis="OK",
+                vaccine="DemoShot",
+                interval_days=4,
+            )
+        )
+        self.env["pm.bill"]._alerts()
+        domain = [
+            ("subject", "=", "PashuMitra reminder"),
+            ("body_html", "ilike", "DemoShot"),
+        ]
+        recipients = self.env["mail.mail"].search(domain).mapped("email_to")
+        self.assertIn(parent.email, recipients)
+        self.assertIn(self.desk.email, recipients)
+        self.env["pm.bill"]._alerts()
+        self.assertEqual(self.env["mail.mail"].search_count(domain), len(recipients))
+        self.assertTrue(visit.alerted and b.reminded)
+
+    def test_product_form_and_stock_warning(self):
+        from odoo.tests import Form
+
+        manager = new_test_user(
+            self.env,
+            login="stockmanager",
+            groups="base.group_user,pashumitra.manager",
+            email="manager@example.invalid",
+        )
+        batch = self.env["pm.batch"].create(
+            dict(
+                name="Kibble",
+                kind="food",
+                lot="F20",
+                quantity=6,
+                minimum=5,
+                expiry=today() + timedelta(days=90),
+                price=200,
+            )
+        )
+        with Form(self.bill) as form:
+            form.pet_id = self.pets[0]
+            form.service = "shop"
+            with form.lines.new() as line:
+                line.batch_id = batch
+                line.units = 2
+                line.rate = 5
+        bill = form.record
+        bill.action_post()
+        self.assertEqual(bill.total, 420)
+        self.bill.sudo()._alerts()
+        self.assertTrue(batch.alerted)
+        self.assertTrue(
+            self.env["mail.mail"].search_count(
+                [("body_html", "ilike", "Kibble"), ("email_to", "=", manager.email)]
+            )
+        )
+        batch.expiry = today() + timedelta(days=10)
+        self.bill.sudo()._alerts()
+        self.assertTrue(batch.expiry_alerted)
+        self.assertEqual(
+            self.env["mail.mail"].search_count(
+                [("body_html", "ilike", "Kibble"), ("email_to", "=", manager.email)]
+            ),
+            2,
+        )
