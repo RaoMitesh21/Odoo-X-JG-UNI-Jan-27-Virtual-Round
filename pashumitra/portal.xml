@@ -51,7 +51,7 @@
                 <img t-if="p.photo" t-att-src="image_data_uri(p.photo)" t-att-alt="p.name" width="88" height="88" class="rounded-circle object-fit-cover border shadow-sm"/>
                 <h2 class="mb-0" t-out="p.name"/>
               </div>
-              <div class="alert alert-warning" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> due <span t-out="v.due.strftime('%d %b %Y')"/> · Contact the front desk to arrange a visit.</div>
+              <div t-attf-class="alert {{ 'alert-danger' if v.due &lt; clinic_day else 'alert-warning' }}" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> <t t-out="'overdue since' if v.due &lt; clinic_day else 'due'"/> <span t-out="v.due.strftime('%d %b %Y')"/> · Contact the front desk to arrange a visit.</div>
               <div class="alert alert-info" t-foreach="next_day" t-as="a">Tomorrow · <span t-out="labels[a.service]"/> at <span t-out="(a.start_at+ist).strftime('%H:%M')"/> IST</div>
               <p><span t-field="p.breed"/> &#xB7; <span t-out="p.age"/> &#xB7; Allergies: <span t-out="p.allergies or 'None recorded'"/></p>
               <h3>Appointments and stays</h3>
@@ -94,7 +94,7 @@
             </div>
           </div>
           <h3 class="mt-4">Bills &#xB7; INR</h3>
-          <t t-set="issued" t-value="p.bills.filtered(lambda b:b.state!='draft')"/>
+          <t t-set="issued" t-value="p.bills.filtered(lambda b:b.state in ('posted','paid'))"/>
           <p class="text-muted" t-if="not issued">Your itemized bills will appear here once issued.</p>
           <article t-foreach="issued" t-as="b" class="border rounded p-3 mb-3" style="border-left:4px solid #00756f!important;line-height:1.9">
             <span t-attf-class="badge me-2 {{ 'text-bg-success' if b.state=='paid' else 'text-bg-warning' }}" t-out="'Paid' if b.state=='paid' else 'Payment due'"/>
@@ -228,7 +228,7 @@
             <h3>Vaccines overdue or due within 7 days</h3>
             <p t-if="not due_soon">No upcoming boosters.</p>
             <div class="border-bottom py-2 d-flex gap-3 flex-wrap" t-foreach="due_soon" t-as="v">
-              <strong t-out="v.pet_id.name"/><span t-out="v.vaccine"/><span t-out="v.due.strftime('%d %b %Y')"/>
+              <span t-if="v.due &lt; end" class="badge text-bg-danger">Overdue</span><strong t-out="v.pet_id.name"/><span t-out="v.vaccine"/><span t-out="v.due.strftime('%d %b %Y')"/>
             </div>
           </section>
         </div>

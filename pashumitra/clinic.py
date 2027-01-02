@@ -170,6 +170,29 @@ class Resource(models.Model):
             end + IST - timedelta(seconds=1)
         ).date() >= self.leave_from
 
+    @api.constrains("unavailable", "leave_from", "leave_until")
+    def _check_existing_bookings(self):
+        for resource in self:
+            if not (resource.unavailable or resource.leave_from):
+                continue
+            upcoming = self.env["pm.booking"].search(
+                [
+                    ("state", "in", ["booked", "in"]),
+                    ("end_at", ">", datetime.utcnow()),
+                    "|",
+                    ("staff_id", "=", resource.id),
+                    ("space_id", "=", resource.id),
+                ],
+                order="start_at",
+            )
+            for booking in upcoming:
+                if resource._closed(booking.start_at, booking.end_at):
+                    when = (booking.start_at + IST).strftime("%d %b %Y at %H:%M IST")
+                    raise ValidationError(
+                        f"{resource.name} is assigned to {booking.pet_id.name} on {when}. "
+                        "Resolve the booking or change the closure dates first."
+                    )
+
     _unique = models.Constraint("UNIQUE(name)", "This resource already exists.")
 
     def write(self, vals):
@@ -399,11 +422,17 @@ class Booking(models.Model):
         if "state" in vals or "end_at" in vals:
             raise ValidationError("Use the booking actions.")
         if set(vals) - {"reminded", "diet", "medication"}:
-            if any(b.state != "booked" or b.sudo().bills for b in self):
+            reassignment = set(vals) <= {"space_id", "staff_id", "diet", "medication"}
+            if any(
+                b.state != "booked" or (not reassignment and b.sudo().bills)
+                for b in self
+            ):
                 raise ValidationError(
-                    "Only unbilled, upcoming reservations can be moved."
+                    "Only unbilled reservations can change time or service. "
+                    "For a billed reservation, reassign the practitioner or space at the same time."
                 )
-            vals["reminded"] = False
+            if "start_at" in vals or "pet_id" in vals:
+                vals["reminded"] = False
         try:
             with self.env.cr.savepoint():
                 if set(vals) & {
@@ -436,11 +465,15 @@ class Booking(models.Model):
         super().write({"state": after})
 
     def action_cancel(self):
-        if self.bills:
-            raise ValidationError("A billed booking cannot be cancelled.")
-        self._move("booked", "cancelled")
+        self.ensure_one()
+        self.check_access("write")
+        with self.env.cr.savepoint():
+            if self.bills:
+                self.bills._void_booking_draft()
+            self._move("booked", "cancelled")
 
     def action_start(self):
+        self._validate()
         self._move("booked", "in")
         if self.service == "stay":
             self.env["pm.care"].create(
@@ -486,6 +519,28 @@ class Care(models.Model):
     _unique = models.Constraint(
         "UNIQUE(booking_id, day)", "Daily checklist already exists."
     )
+
+    def write(self, vals):
+        if {"booking_id", "day"} & vals.keys():
+            raise ValidationError("Keep each care update on its original stay and day.")
+        return super().write(vals)
+
+    @api.constrains("booking_id", "day")
+    def _check_stay(self):
+        for task in self:
+            stay = task.booking_id
+            if (
+                stay.service != "stay"
+                or stay.state != "in"
+                or not (
+                    (stay.start_at + IST).date()
+                    <= task.day
+                    < (stay.end_at + IST).date()
+                )
+            ):
+                raise ValidationError(
+                    "Care tasks require a checked-in stay and a day within it."
+                )
 
 
 class Visit(models.Model):

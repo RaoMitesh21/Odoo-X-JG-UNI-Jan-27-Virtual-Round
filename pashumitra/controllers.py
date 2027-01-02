@@ -124,6 +124,7 @@ class Clinic(http.Controller):
                 error=error,
                 ist=IST,
                 now=datetime.utcnow(),
+                clinic_day=today(),
                 labels=dict(SERVICES + PACKS + [("shop", "Pharmacy / food")]),
             ),
         )
@@ -241,7 +242,11 @@ class Clinic(http.Controller):
             datetime.combine(end + timedelta(days=1), time.min) - IST,
         )
         bills = env["pm.bill"].search(
-            [("state", "!=", "draft"), ("day", ">=", start), ("day", "<=", end)]
+            [
+                ("state", "in", ["posted", "paid"]),
+                ("day", ">=", start),
+                ("day", "<=", end),
+            ]
         )
         income, products = Counter(), Counter()
         for b in bills:
@@ -324,7 +329,7 @@ class Clinic(http.Controller):
     @http.route("/clinic/bill/<int:bill_id>", auth="user", type="http", methods=["GET"])
     def statement(self, bill_id, **kw):
         env = request.env
-        domain = [("id", "=", bill_id), ("state", "!=", "draft")]
+        domain = [("id", "=", bill_id), ("state", "in", ["posted", "paid"])]
         if not env.user.has_group("pashumitra.desk"):
             domain.append(("pet_id.owner_id", "=", env.user.partner_id.id))
         bill = env["pm.bill"].sudo().search(domain, limit=1)

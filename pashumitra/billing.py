@@ -96,7 +96,12 @@ class Bill(models.Model):
         METHODS, default="upi", required=True, string="Final method"
     )
     state = fields.Selection(
-        [("draft", "Draft"), ("posted", "Billed"), ("paid", "Paid")],
+        [
+            ("draft", "Draft"),
+            ("posted", "Billed"),
+            ("paid", "Paid"),
+            ("void", "Voided"),
+        ],
         default="draft",
         required=True,
     )
@@ -172,7 +177,9 @@ class Bill(models.Model):
     @api.depends("state", "total", "advance")
     def _balance(self):
         for b in self:
-            b.balance = 0 if b.state == "paid" else round(b.total - b.advance, 2)
+            b.balance = (
+                0 if b.state in ("paid", "void") else round(b.total - b.advance, 2)
+            )
 
     @api.constrains("booking_id", "pet_id", "service")
     def _match_booking(self):
@@ -203,11 +210,22 @@ class Bill(models.Model):
             "discount",
             "balance",
         } or any(b.state != "draft" for b in self):
-            if set(vals) != {"balance_method"} or any(b.state == "paid" for b in self):
+            if set(vals) != {"balance_method"} or any(
+                b.state != "posted" for b in self
+            ):
                 raise ValidationError(
                     "Issued bills are locked. Use the payment action."
                 )
         return super().write(vals)
+
+    def _void_booking_draft(self):
+        self.ensure_one()
+        self.check_access("write")
+        if self.state != "draft" or self.advance:
+            raise ValidationError(
+                "Resolve the issued bill or recorded advance before cancelling."
+            )
+        super().write({"state": "void"})
 
     def action_statement(self):
         self.ensure_one()

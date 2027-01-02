@@ -464,9 +464,16 @@ class ClinicCase(TransactionCase):
         )
 
     def test_archived_space_is_not_bookable(self):
-        space = self.env["pm.resource"].create(dict(name="Archive test kennel", kind="dog"))
-        values = dict(pet_id=self.pets[0].id, service="stay", space_id=space.id,
-                      start_at=self.start, nights=1)
+        space = self.env["pm.resource"].create(
+            dict(name="Archive test kennel", kind="dog")
+        )
+        values = dict(
+            pet_id=self.pets[0].id,
+            service="stay",
+            space_id=space.id,
+            start_at=self.start,
+            nights=1,
+        )
         space.action_archive()
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.book.create(values)
@@ -474,3 +481,63 @@ class ClinicCase(TransactionCase):
         self.book.create(values)
         with self.assertRaises(ValidationError):
             space.action_archive()
+
+    def test_closure_protects_existing_reservation(self):
+        booking = self.reserve()
+        day = self.start.date()
+        for resource in (booking.staff_id, booking.space_id):
+            with self.assertRaisesRegex(
+                ValidationError, "Bruno"
+            ), self.env.cr.savepoint():
+                resource.sudo().write(dict(leave_from=day, leave_until=day))
+            self.assertFalse(resource.leave_from)
+        booking.action_cancel()
+        booking.staff_id.sudo().write(dict(leave_from=day, leave_until=day))
+
+    def test_cancel_with_draft(self):
+        booking = self.reserve("stay", "dog1", False)
+        booking.action_bill()
+        bill = booking.bills
+        booking.action_cancel()
+        self.assertEqual(
+            (booking.state, bill.state, bill.balance), ("cancelled", "void", 0)
+        )
+        with self.assertRaises(ValidationError):
+            bill.action_post()
+        with self.assertRaises(ValidationError):
+            bill.write({"balance_method": "cash"})
+        self.reserve("stay", "dog1", False)
+
+    def test_protect_advance_and_issued_bill(self):
+        booking = self.reserve("stay", "dog1", False)
+        booking.action_bill()
+        bill = booking.bills
+        bill.action_half()
+        with self.assertRaises(ValidationError):
+            booking.action_cancel()
+        bill.action_post()
+        with self.assertRaises(ValidationError):
+            booking.action_cancel()
+        self.assertEqual(
+            (booking.state, bill.state, bill.balance), ("booked", "posted", 1350)
+        )
+
+    def test_reassign_without_changing_issued_bill(self):
+        booking = self.reserve()
+        booking.action_bill()
+        booking.bills.consultation = 500
+        booking.bills.action_post()
+        original = booking.staff_id
+        booking.staff_id = self.env.ref("pashumitra.vet2")
+        original.sudo().unavailable = True
+        self.assertEqual(booking.bills.total, 500)
+        with self.assertRaises(ValidationError):
+            booking.start_at = self.start + timedelta(hours=1)
+
+    def test_care_stays_with_original_pet(self):
+        booking = self.reserve("stay", "dog1", False)
+        booking.action_start()
+        with self.assertRaises(ValidationError):
+            booking.tasks[0].sudo().day = today()
+        with self.assertRaises(ValidationError):
+            booking.tasks[0].sudo().booking_id = self.reserve("stay", "dog2", False, 1)

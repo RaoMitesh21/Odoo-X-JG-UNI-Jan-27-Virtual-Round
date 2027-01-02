@@ -60,6 +60,11 @@ class PortalCase(HttpCase):
         page = self.url_open("/my/pets", data=data)
         self.assertIn("10:00 IST", page.text)
         self.assertEqual(len(pet.bookings), 1)
+        pet.bookings.action_bill()
+        draft = pet.bookings.bills
+        pet.bookings.action_cancel()
+        self.assertEqual(self.url_open(f"/clinic/bill/{draft.id}").status_code, 403)
+        self.assertNotIn(f"/clinic/bill/{draft.id}", self.url_open("/my/pets").text)
         bill = self.env["pm.bill"].create(dict(pet_id=pet.id, service="groom"))
         bill.action_post()
         self.assertIn("PM-", self.url_open("/my/pets").text)

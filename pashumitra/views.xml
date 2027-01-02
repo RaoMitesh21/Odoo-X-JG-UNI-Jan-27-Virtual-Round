@@ -157,7 +157,7 @@
         <field name="staff_id"/>
         <field name="space_id"/>
         <field name="emergency"/>
-        <field name="state" widget="badge" decoration-success="state in ['paid','done']" decoration-info="state in ['booked','in']" decoration-warning="state == 'posted'" decoration-muted="state == 'cancelled'"/>
+        <field name="state" widget="badge" decoration-success="state in ['paid','done']" decoration-info="state in ['booked','in']" decoration-warning="state == 'posted'" decoration-muted="state in ('cancelled','void')"/>
       </list>
     </field>
   </record>
@@ -170,7 +170,7 @@
           <button groups="pashumitra.desk" name="action_start" type="object" string="Check in" invisible="state != 'booked'" class="btn-primary"/>
           <button groups="pashumitra.desk" name="action_done" type="object" string="Complete" invisible="state != 'in'" class="btn-primary"/>
           <button groups="pashumitra.desk" name="action_bill" type="object" string="Create bill" invisible="state == 'cancelled' or bills" class="btn-primary"/>
-          <button groups="pashumitra.desk" name="action_cancel" type="object" string="Cancel" invisible="state != 'booked'" class="btn-primary"/>
+          <button groups="pashumitra.desk" name="action_cancel" type="object" string="Cancel" confirm="Cancel this reservation and void any unpaid draft bill? Issued bills and advances are protected." invisible="state != 'booked'" class="btn-primary"/>
           <field name="state" widget="statusbar" readonly="1"/>
         </header>
         <sheet>
@@ -263,7 +263,7 @@
     <field name="name">pm.care.list</field>
     <field name="model">pm.care</field>
     <field name="arch" type="xml">
-      <list>
+      <list create="0">
         <field name="day"/>
         <field name="pet_id"/>
         <field name="diet"/>
@@ -279,7 +279,7 @@
     <field name="name">pm.care.form</field>
     <field name="model">pm.care</field>
     <field name="arch" type="xml">
-      <form>
+      <form create="0">
         <header/>
         <sheet>
           <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
@@ -324,7 +324,7 @@
         <field name="total"/>
         <field name="advance"/>
         <field name="balance"/>
-        <field name="state" widget="badge" decoration-success="state in ['paid','done']" decoration-info="state in ['booked','in']" decoration-warning="state == 'posted'" decoration-muted="state == 'cancelled'"/>
+        <field name="state" widget="badge" decoration-success="state in ['paid','done']" decoration-info="state in ['booked','in']" decoration-warning="state == 'posted'" decoration-muted="state in ('cancelled','void')"/>
       </list>
     </field>
   </record>
@@ -334,7 +334,7 @@
     <field name="arch" type="xml">
       <form>
         <header>
-          <button name="action_statement" string="Print bill" type="object" invisible="state == 'draft'"/>
+          <button name="action_statement" string="Print bill" type="object" invisible="state not in ('posted','paid')"/>
           <button name="action_half" type="object" string="50% advance" invisible="state != 'draft'" class="btn-primary"/>
           <button name="action_post" type="object" string="Issue bill" invisible="state != 'draft'" class="btn-primary"/>
           <button name="action_pay" type="object" string="Collect balance" invisible="state != 'posted'" class="btn-primary"/>
@@ -366,7 +366,7 @@
               <field name="advance" readonly="state != 'draft'"/>
               <field name="method" readonly="state != 'draft'"/>
               <field name="balance"/>
-              <field name="balance_method" readonly="state == 'paid'"/>
+              <field name="balance_method" readonly="state in ('paid','void')"/>
             </group>
           </group>
           <separator string="Pharmacy and pet food"/>
