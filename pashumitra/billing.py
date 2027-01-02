@@ -282,9 +282,14 @@ class Bill(models.Model):
                 raise ValidationError("Check product quantities and tax rates.")
             quantities[line.batch_id] = quantities.get(line.batch_id, 0) + line.units
         for batch, count in quantities.items():
-            if batch.expiry < today() or batch.quantity < count:
+            if batch.expiry < today():
                 raise ValidationError(
-                    f"{batch.display_name}: expired or insufficient stock."
+                    f"{batch.display_name} expired on {batch.expiry:%d %b %Y}. Select a different batch."
+                )
+            if batch.quantity < count:
+                raise ValidationError(
+                    f"{batch.display_name}: {count} requested, {batch.quantity} available. "
+                    "Reduce the quantity or choose another batch."
                 )
         for batch, count in sorted(quantities.items(), key=lambda pair: pair[0].id):
             batch.sudo().write({"quantity": batch.quantity - count})

@@ -1,5 +1,16 @@
 <?xml version="1.0"?>
 <odoo>
+  <template id="page_style">
+        <style>
+          .pm-clinic h1,.pm-clinic h3{color:#004e4c}
+          .pm-clinic h3{font-size:1.25rem}
+          .pm-clinic .btn-primary,.pm-clinic .btn-outline-primary:hover{background:#005451;border-color:#005451;color:white}
+          .pm-clinic .btn-outline-primary{color:#005451;border-color:#00756f}
+          .pm-clinic .row.g-4 > section{padding:18px;border-top:1px solid #dce8e7}
+          .pm-clinic .row.g-4 > section:nth-child(2) .rounded.h-100{background:#d84c00!important}
+          @media(max-width:575px){.pm-clinic .row.g-3 > div{width:50%}.pm-clinic h2.fs-3{font-size:1.05rem!important}}
+        </style>
+  </template>
   <template id="clinic_logo" name="PashuMitra logo">
     <picture class="d-block">
       <source type="image/svg+xml" srcset="/pashumitra/static/description/logo.svg"/>
@@ -20,28 +31,29 @@
   </template>
   <template id="family" name="My pets">
     <t t-call="portal.portal_layout">
-      <div class="container py-4">
+      <div class="container py-4 pm-clinic">
+        <t t-call="pashumitra.page_style"/>
         <h1>My pets</h1>
         <p t-if="not pets">Ask the front desk to link your pets to this contact.</p>
         <t t-if="p">
           <div class="d-flex flex-wrap gap-2 my-3">
-            <a t-foreach="pets" t-as="other" t-att-href="'/my/pets?pet=%s'%other.id" class="btn btn-outline-primary" t-out="other.name"/>
+            <a t-foreach="pets" t-as="other" t-att-href="'/my/pets?pet=%s'%other.id" t-att-class="'btn btn-primary' if other==p else 'btn btn-outline-primary'" t-out="other.name"/>
           </div>
           <div class="row g-4">
             <div class="col-lg-6">
               <h2 t-out="p.name"/>
-              <div class="alert alert-warning" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> due <span t-field="v.due"/> · Contact the front desk to arrange a visit.</div>
+              <div class="alert alert-warning" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> due <span t-out="v.due.strftime('%d %b %Y')"/> · Contact the front desk to arrange a visit.</div>
               <div class="alert alert-info" t-foreach="next_day" t-as="a">Tomorrow · <span t-out="labels[a.service]"/> at <span t-out="(a.start_at+ist).strftime('%H:%M')"/> IST</div>
               <p><span t-field="p.breed"/> &#xB7; <span t-out="p.age"/> &#xB7; Allergies: <span t-out="p.allergies or 'None recorded'"/></p>
               <h3>Appointments and stays</h3>
-              <div class="border-bottom py-2" t-foreach="p.bookings" t-as="b"><strong t-out="labels[b.service]"/> &#xB7; <span t-out="(b.start_at+ist).strftime('%d %b %Y, %H:%M IST')"/> &#xB7; <span t-field="b.state"/>
+              <div class="border-bottom py-2" t-foreach="p.bookings" t-as="b"><strong t-out="labels[b.service]"/> &#xB7; <span t-out="(b.start_at+ist).strftime('%d %b %Y, %H:%M IST')"/> &#xB7; <span class="badge text-bg-light me-2" t-field="b.state"/>
  <a t-if="b.service!='stay' and b.state=='booked' and b.start_at&gt;now and not b.bills" t-att-href="'/my/pets?pet=%s&amp;move=%s'%(p.id,b.id)">Reschedule</a>
- <div t-foreach="b.tasks.filtered('photo')" t-as="task"><span t-field="task.day"/><img class="img-fluid" alt="Boarding update" t-att-src="image_data_uri(task.photo)"/></div>
+ <div t-foreach="b.tasks.filtered('photo')" t-as="task"><span t-out="task.day.strftime('%d %b %Y')"/><img class="img-fluid" alt="Boarding update" t-att-src="image_data_uri(task.photo)"/></div>
  </div>
               <h3 class="mt-4">Health card</h3>
-              <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-field="v.day"/> &#xB7; <span t-field="v.weight"/> kg
+              <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-out="v.day.strftime('%d %b %Y')"/> &#xB7; <span t-field="v.weight"/> kg
  <div t-field="v.symptoms"/><div t-field="v.diagnosis"/><div t-field="v.prescription"/>
- <div t-if="v.vaccine"><span t-field="v.vaccine"/> &#xB7; Next due <span t-field="v.due"/></div>
+ <div t-if="v.vaccine"><span t-field="v.vaccine"/> &#xB7; Next due <span t-out="v.due.strftime('%d %b %Y')"/></div>
  </article>
             </div>
             <div class="col-lg-6">
@@ -58,7 +70,7 @@
                   <input type="date" class="form-control" aria-label="Visit date" name="day" t-att-value="day"/>
                   <button class="btn btn-primary">Find times</button>
                 </form>
-                <p class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="day"/> IST</p>
+                <p class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="datetime.datetime.strptime(day, '%Y-%m-%d').strftime('%d %b %Y')"/> IST</p>
                 <form method="post" action="/my/pets" class="d-flex flex-wrap gap-2">
                   <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                   <input type="hidden" name="pet" t-att-value="p.id"/>
@@ -72,8 +84,8 @@
             </div>
           </div>
           <h3 class="mt-4">Bills &#xB7; INR</h3>
-          <article t-foreach="p.bills.filtered(lambda b:b.state!='draft')" t-as="b" class="border rounded p-3 mb-2"><strong>PM-<span t-out="b.id"/> &#xB7; <span t-field="b.day"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service &#x20B9;<span t-field="b.fee"/> &#xB7; Pharmacy / food &#x20B9;<span t-field="b.goods"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount &#x20B9;<span t-field="b.discount"/>)</span> &#xB7; GST &#x20B9;<span t-field="b.tax"/></div>
- Total &#x20B9;<span t-field="b.total"/> &#xB7; Advance &#x20B9;<span t-field="b.advance"/> &#xB7; <strong>Balance &#x20B9;<span t-field="b.balance"/></strong>
+          <article t-foreach="p.bills.filtered(lambda b:b.state!='draft')" t-as="b" class="border rounded p-3 mb-3" style="border-left:4px solid #00756f!important;line-height:1.9"><strong>PM-<span t-out="b.id"/> &#xB7; <span t-out="b.day.strftime('%d %b %Y')"/> &#xB7; <span t-out="labels[b.service]"/></strong><div>Service <span t-out="'₹{:,.2f}'.format(b.fee)"/> &#xB7; Pharmacy / food <span t-out="'₹{:,.2f}'.format(b.goods)"/> <span t-if="b.batch_id">(<span t-field="b.batch_id.name"/> &#xD7; <span t-out="b.units"/>, discount <span t-out="'₹{:,.2f}'.format(b.discount)"/>)</span> &#xB7; GST <span t-out="'₹{:,.2f}'.format(b.tax)"/></div>
+ Total <span t-out="'₹{:,.2f}'.format(b.total)"/> &#xB7; Advance <span t-out="'₹{:,.2f}'.format(b.advance)"/> &#xB7; <strong>Balance <span t-out="'₹{:,.2f}'.format(b.balance)"/></strong>
  <div class="mt-2"><a t-att-href="'/clinic/bill/%s'%b.id" target="_blank">View and print itemized bill</a></div>
  </article>
         </t>
@@ -88,16 +100,17 @@
   <menuitem id="report_menu" name="Overview" parent="root" groups="pashumitra.manager" action="report_url" sequence="49"/>
   <template id="summary" name="Clinic overview">
     <t t-call="portal.portal_layout">
-      <div class="container py-4">
+      <div class="container py-4 pm-clinic">
+        <t t-call="pashumitra.page_style"/>
         <h1>Clinic overview</h1>
-        <p><span t-out="start"/> &#x2013; <span t-out="end"/> &#xB7; Ahmedabad</p>
+        <p><span t-out="start.strftime('%d %b %Y')"/> &#x2013; <span t-out="end.strftime('%d %b %Y')"/> &#xB7; Ahmedabad</p>
         <nav class="d-flex flex-wrap gap-2 mb-4">
           <a t-att-class="'btn btn-primary' if period=='today' else 'btn btn-outline-primary'" href="?period=today">Today</a>
           <a t-att-class="'btn btn-primary' if period=='week' else 'btn btn-outline-primary'" href="?period=week">This week</a>
           <a t-att-class="'btn btn-primary' if period=='month' else 'btn btn-outline-primary'" href="?period=month">This month</a>
         </nav>
         <div class="row g-3 mb-4">
-          <div class="col-sm-6 col-lg-3" t-foreach="[('Sales before GST','&#x20B9;%.2f'%total),('Kennel occupancy',str(occupancy)+'%'),('Paying enquiries','%s / %s'%(converted,leads)),('All outstanding','&#x20B9;%.2f'%owing)]" t-as="metric">
+          <div class="col-sm-6 col-lg-3" t-foreach="[('Sales before GST','₹{:,.2f}'.format(total)),('Kennel occupancy',str(occupancy)+'%'),('Paying enquiries','%s / %s'%(converted,leads)),('All outstanding','₹{:,.2f}'.format(owing))]" t-as="metric">
             <div class="rounded p-3 h-100" style="background:#edf7f5;color:#005451;border-top:4px solid #00756f">
               <span t-out="metric[0]"/>
               <h2 class="fs-3 mt-2 text-break" t-out="metric[1]"/>
@@ -105,13 +118,13 @@
           </div>
         </div>
         <div class="row g-4">
-          <section class="col-md-6" t-foreach="[('Sales by service &#xB7; &#x20B9;',income),('Pharmacy &#xB7; units sold',products)]" t-as="block">
+          <section class="col-md-6" t-foreach="[('Sales by service &#xB7; ₹',income),('Pharmacy &#xB7; units sold',products)]" t-as="block">
             <h3 t-out="block[0]"/>
             <p t-if="not block[1]">No sales in this period.</p>
             <div t-foreach="block[1]" t-as="line">
               <div class="d-flex justify-content-between gap-2 py-2">
               <span t-out="line[0]"/>
-              <b t-out="'%.2f'%line[1] if block_index==0 else line[1]"/>
+              <b t-out="'{:,.2f}'.format(line[1]) if block_index==0 else line[1]"/>
               </div>
               <div class="rounded bg-light mb-2" style="height:8px">
                 <div class="rounded h-100" t-att-style="'background:#00756f;width:'+str(round(100*line[1]/(block[1][0][1] or 1)))+'%'"/>
@@ -120,17 +133,17 @@
           </section>
           <section class="col-md-6">
             <h3>Outstanding bills</h3><p t-if="not dues">All bills settled.</p>
-            <div class="py-2 border-bottom" t-foreach="dues" t-as="b">PM-<span t-out="b.id"/> &#xB7; <span t-out="b.owner_id.name"/> &#xB7; &#x20B9;<span t-field="b.balance"/></div>
+            <div class="py-2 border-bottom" t-foreach="dues" t-as="b">PM-<span t-out="b.id"/> &#xB7; <span t-out="b.owner_id.name"/> &#xB7; <span t-out="'₹{:,.2f}'.format(b.balance)"/></div>
           </section>
           <section class="col-md-6">
             <h3>Low stock or expiry within 14 days</h3><p t-if="not batches">No stock alerts.</p>
-            <div class="py-2 border-bottom" t-foreach="batches" t-as="lot"><span t-out="lot.display_name"/> &#xB7; <span t-out="lot.quantity"/> left &#xB7; <span t-field="lot.expiry"/></div>
+            <div class="py-2 border-bottom" t-foreach="batches" t-as="lot"><span class="badge text-bg-warning me-2" t-if="lot.quantity &lt;= lot.minimum">Low stock</span><span class="badge text-bg-danger me-2" t-if="lot.expiry &lt; end">Expired</span><span class="badge text-bg-warning me-2" t-elif="(lot.expiry-end).days &lt;= 14">Expires soon</span><span t-out="lot.display_name"/> &#xB7; <span t-out="lot.quantity"/> left &#xB7; <span t-out="lot.expiry.strftime('%d %b %Y')"/></div>
           </section>
           <section class="col-12">
             <h3>Vaccines overdue or due within 7 days</h3>
             <p t-if="not due_soon">No upcoming boosters.</p>
             <div class="border-bottom py-2 d-flex gap-3 flex-wrap" t-foreach="due_soon" t-as="v">
-              <strong t-out="v.pet_id.name"/><span t-out="v.vaccine"/><span t-field="v.due"/>
+              <strong t-out="v.pet_id.name"/><span t-out="v.vaccine"/><span t-out="v.due.strftime('%d %b %Y')"/>
             </div>
           </section>
         </div>
@@ -139,29 +152,51 @@
   </template>
   <template id="statement" name="Clinic statement">
     <t t-call="web.layout">
-      <t t-set="head"><t t-call-assets="web.assets_frontend" t-js="false"/></t>
-      <div style="max-width:760px;margin:auto;padding:24px;color:#143e40">
-        <t t-call="pashumitra.clinic_logo"/>
-        <button class="btn btn-primary d-print-none float-end" onclick="window.print()">Print / Save PDF</button>
-        <h2>Clinic bill PM-<span t-out="b.id"/></h2>
-        <p><span t-field="b.day"/> · <span t-out="b.owner_id.name"/> · <strong t-out="b.pet_id.name"/></p>
+      <t t-set="title">PashuMitra · Bill PM-<t t-out="b.id"/></t>
+      <style>
+        body{margin:0;background:#edf4f3;color:#193a39;font:15px/1.5 system-ui,sans-serif}
+        .receipt{box-sizing:border-box;background:white;margin:4vh auto;padding:clamp(16px,5vw,48px);max-width:820px;border-top:6px solid #005451;box-shadow:0 10px 40px #1233}
+        .receipt header,.receipt .pair,.receipt .summary p,.receipt h4{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .receipt button{background:#005451;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer;font:inherit}
+        .receipt h2{font-size:26px;line-height:1.2;margin:24px 0 6px}
+        .receipt .status{color:#005451;font-weight:700;border:1px solid currentColor;padding:3px 12px;border-radius:24px}
+        .receipt table{width:100%;border-collapse:collapse;margin:28px 0 16px;font-variant-numeric:tabular-nums}
+        .receipt th,.receipt td{padding:14px 10px;border-bottom:1px solid #d9e5e3;text-align:right;white-space:nowrap}
+        .receipt th{background:#e6f3f0;color:#005451;border-top:2px solid #005451}
+        .receipt td:first-child,.receipt th:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;width:54%}
+        .receipt small{display:block;color:#496966}
+        .receipt .summary{margin-left:auto;max-width:370px;font-variant-numeric:tabular-nums;break-inside:avoid}
+        .receipt h4{font-size:18px;border-top:1px solid #94b9b5;padding-top:12px;margin:12px 0}
+        .receipt h4:last-child{color:#005451;border-top:2px solid #005451}
+        @media screen and (max-width:540px){.receipt{margin:0}.receipt table{font-size:13px}.receipt th,.receipt td{padding:10px 4px}.receipt button{font-size:13px;padding:8px}.receipt td:first-child{width:auto}}
+        @page{size:A4;margin:15mm}
+        @media print{body{background:white}.receipt{box-shadow:none;margin:0;padding:0}.receipt button{display:none}.receipt tr{break-inside:avoid}}
+      </style>
+      <main class="receipt">
+        <header>
+          <t t-call="pashumitra.clinic_logo"/>
+          <button type="button" onclick="window.print()">Print / Save PDF</button>
+        </header>
+        <div class="pair"><h2>Clinic bill PM-<span t-out="b.id"/></h2><span class="status" t-out="'Paid' if b.state=='paid' else 'Payment due'"/></div>
+        <div class="pair"><div><span t-out="b.owner_id.name"/> · <strong t-out="b.pet_id.name"/></div><span t-out="b.day.strftime('%d %b %Y')"/></div>
         <table class="table">
-          <thead><tr><th>Item</th><th>Qty</th><th>GST %</th><th class="text-end">Net ₹</th></tr></thead>
+          <thead><tr><th>Item</th><th>Qty</th><th>GST %</th><th class="text-end">Net</th></tr></thead>
           <tbody>
-            <tr t-if="b.service != 'shop'"><td><span t-field="b.service"/> <span t-if="b.coverage" t-field="b.coverage"/></td><td t-out="b.booking_id.nights if b.service=='stay' else 1"/><td><span t-field="b.gst"/></td><td class="text-end"><span t-field="b.fee"/></td></tr>
-            <tr t-if="b.batch_id"><td t-out="b.batch_id.display_name"/><td t-out="b.units"/><td><span t-field="b.item_gst"/></td><td class="text-end" t-out="'%.2f'%(b.goods-sum(b.lines.mapped('net')))"/></tr>
-            <tr t-foreach="b.lines" t-as="line"><td><span t-out="line.batch_id.display_name"/> · ₹<span t-field="line.price"/> each</td><td t-out="line.units"/><td><span t-field="line.rate"/></td><td class="text-end"><span t-field="line.net"/></td></tr>
+            <tr t-if="b.service != 'shop'"><td><span t-field="b.service"/> <span t-if="b.coverage" t-field="b.coverage"/></td><td t-out="b.booking_id.nights if b.service=='stay' else 1"/><td><span t-field="b.gst"/></td><td class="text-end"><span t-out="'₹{:,.2f}'.format(b.fee)"/></td></tr>
+            <tr t-if="b.batch_id"><td t-out="b.batch_id.display_name"/><td t-out="b.units"/><td><span t-field="b.item_gst"/></td><td class="text-end" t-out="'₹{:,.2f}'.format(b.goods-sum(b.lines.mapped('net')))"/></tr>
+            <tr t-foreach="b.lines" t-as="line"><td><span t-out="line.batch_id.display_name"/><small><span t-out="'₹{:,.2f}'.format(line.price)"/> each</small></td><td t-out="line.units"/><td><span t-field="line.rate"/></td><td class="text-end"><span t-out="'₹{:,.2f}'.format(line.net)"/></td></tr>
           </tbody>
         </table>
-        <p t-if="b.discount">Discount already applied ₹<span t-field="b.discount"/></p>
-        <div class="text-end">
-          <p>GST ₹<span t-field="b.tax"/></p>
-          <h4>Total ₹<span t-field="b.total"/></h4>
-          <p t-if="b.advance">Advance via <span t-field="b.method"/> ₹<span t-field="b.advance"/></p>
-          <p t-if="b.state=='paid' and b.total>b.advance">Final payment via <span t-field="b.balance_method"/> ₹<span t-out="'%.2f'%(b.total-b.advance)"/></p>
-          <h4>Balance ₹<span t-field="b.balance"/></h4>
+        <p t-if="b.discount">Discount already applied <span t-out="'₹{:,.2f}'.format(b.discount)"/></p>
+        <div class="summary">
+          <p>Before GST <strong t-out="'₹{:,.2f}'.format(b.fee+b.goods)"/></p>
+          <p>GST <span t-out="'₹{:,.2f}'.format(b.tax)"/></p>
+          <h4>Total <span t-out="'₹{:,.2f}'.format(b.total)"/></h4>
+          <p t-if="b.advance"><span>Advance via <span t-field="b.method"/></span> <span t-out="'₹{:,.2f}'.format(b.advance)"/></p>
+          <p t-if="b.state=='paid' and b.total>b.advance"><span>Final payment via <span t-field="b.balance_method"/></span> <span t-out="'₹{:,.2f}'.format(b.total-b.advance)"/></p>
+          <h4>Balance <span t-out="'₹{:,.2f}'.format(b.balance)"/></h4>
         </div>
-      </div>
+      </main>
     </t>
   </template>
 </odoo>

@@ -295,7 +295,7 @@ class ClinicCase(TransactionCase):
                 ],
             )
         )
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(ValidationError, "4 requested, 3 available"):
             sale.action_post()
         self.assertEqual((drug.quantity, food.quantity), (3, 3))
         sale.lines[1].units = 1
@@ -383,3 +383,16 @@ class ClinicCase(TransactionCase):
             ),
             2,
         )
+
+    def test_expired_batch_rejected(self):
+        lot = self.env["pm.batch"].create(dict(
+            name="Expired sample", lot="EX-1", kind="medicine",
+            expiry=today() - timedelta(days=1), price=100, quantity=4,
+        ))
+        sale = self.bill.create(dict(
+            pet_id=self.pets[0].id, service="shop",
+            lines=[(0, 0, dict(batch_id=lot.id, units=1))],
+        ))
+        with self.assertRaisesRegex(ValidationError, "expired on"):
+            sale.action_post()
+        self.assertEqual((sale.state, lot.quantity), ("draft", 4))
