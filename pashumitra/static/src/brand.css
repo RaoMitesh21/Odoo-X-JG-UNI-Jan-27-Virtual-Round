@@ -1,0 +1,26 @@
+/* Keep Odoo's accessible app name and menu behavior on every clinic view. */
+.o_main_navbar .o_menu_brand[data-menu-xmlid="pashumitra.root"] {
+    font-size: 0;
+    align-items: center;
+    padding-inline: 6px;
+}
+.o_main_navbar .o_menu_brand[data-menu-xmlid="pashumitra.root"]::before {
+    content: "";
+    width: 114px;
+    height: 38px;
+    max-height: 90%;
+    border-radius: 5px;
+    background: white url("/pashumitra/static/description/icon.png") center / contain no-repeat;
+    background-image: url("/pashumitra/static/description/logo.svg");
+}
+.pm_form_brand {
+    display: block;
+    width: min(190px, 65%);
+    height: auto;
+    background: white;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+@media screen and (min-width: 768px) {
+    .pm_form_brand { display: none; }
+}

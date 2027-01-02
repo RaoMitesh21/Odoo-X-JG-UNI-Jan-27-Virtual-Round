@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <odoo>
-  <menuitem id="root" name="PashuMitra" sequence="1"/>
+  <menuitem id="root" name="PashuMitra" web_icon="pashumitra,static/description/icon.png" sequence="1"/>
   <record id="pet_list" model="ir.ui.view">
     <field name="name">pm.pet.list</field>
     <field name="model">pm.pet</field>
@@ -23,6 +23,7 @@
       <form>
         <header/>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <field name="photo" widget="image" class="oe_avatar"/>
           <group>
             <group>
@@ -84,6 +85,7 @@
           <button name="action_book" type="object" string="Book visit" invisible="False" class="btn-primary"/>
         </header>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="pet_id"/>
@@ -146,6 +148,7 @@
           <field name="state" widget="statusbar" readonly="1"/>
         </header>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="pet_id" readonly="state != 'booked'"/>
@@ -203,6 +206,7 @@
       <form>
         <header/>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="pet_id"/>
@@ -252,6 +256,7 @@
       <form>
         <header/>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="booking_id" readonly="1"/>
@@ -309,6 +314,7 @@
           <field name="state" widget="statusbar" readonly="1"/>
         </header>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <div class="alert alert-info" role="alert" invisible="state != 'draft'">Amounts in INR. Enter the applicable GST rates before issuing. Use a separate bill for each additional stock batch.</div>
           <group>
             <group>
@@ -368,6 +374,7 @@
       <form>
         <header/>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="name"/>
@@ -410,6 +417,7 @@
       <form>
         <header/>
         <sheet>
+          <img class="pm_form_brand" src="/pashumitra/static/description/logo.svg" alt="PashuMitra"/>
           <group>
             <group>
               <field name="name"/>

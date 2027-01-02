@@ -12,5 +12,6 @@
         "views.xml",
         "portal.xml",
     ],
+    "assets": {"web.assets_backend": ["pashumitra/static/src/brand.css"]},
     "application": True,
 }

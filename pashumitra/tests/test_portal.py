@@ -33,6 +33,8 @@ class PortalCase(HttpCase):
         page = self.url_open("/my/pets?day=" + day)
         self.assertEqual(page.status_code, 200)
         self.assertIn("Healthy", page.text)
+        self.assertIn("/pashumitra/static/description/logo.svg", page.text)
+        self.assertIn("/pashumitra/static/description/icon.png", page.text)
         self.assertNotIn("SecretPet", page.text)
         self.assertEqual(
             self.url_open("/my/pets?pet=" + str(other.id)).status_code, 403
@@ -64,3 +66,5 @@ class PortalCase(HttpCase):
         report = self.url_open("/clinic/overview?period=month")
         self.assertEqual(report.status_code, 200)
         self.assertIn("Full grooming", report.text)
+        self.assertIn("/pashumitra/static/description/logo.svg", report.text)
+        self.assertIn("/pashumitra/static/description/icon.png", report.text)
