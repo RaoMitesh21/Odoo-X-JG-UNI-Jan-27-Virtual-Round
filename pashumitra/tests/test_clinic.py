@@ -385,14 +385,47 @@ class ClinicCase(TransactionCase):
         )
 
     def test_expired_batch_rejected(self):
-        lot = self.env["pm.batch"].create(dict(
-            name="Expired sample", lot="EX-1", kind="medicine",
-            expiry=today() - timedelta(days=1), price=100, quantity=4,
-        ))
-        sale = self.bill.create(dict(
-            pet_id=self.pets[0].id, service="shop",
-            lines=[(0, 0, dict(batch_id=lot.id, units=1))],
-        ))
+        lot = self.env["pm.batch"].create(
+            dict(
+                name="Expired sample",
+                lot="EX-1",
+                kind="medicine",
+                expiry=today() - timedelta(days=1),
+                price=100,
+                quantity=4,
+            )
+        )
+        sale = self.bill.create(
+            dict(
+                pet_id=self.pets[0].id,
+                service="shop",
+                lines=[(0, 0, dict(batch_id=lot.id, units=1))],
+            )
+        )
         with self.assertRaisesRegex(ValidationError, "expired on"):
             sale.action_post()
         self.assertEqual((sale.state, lot.quantity), ("draft", 4))
+
+    def test_dated_resource_closure(self):
+        day = self.start.date()
+        self.env.ref("pashumitra.vet1").write(dict(leave_from=day, leave_until=day))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.reserve()
+        self.reserve(minutes=1440)
+        middle = day + timedelta(days=1)
+        self.env.ref("pashumitra.dog1").write(
+            dict(leave_from=middle, leave_until=middle)
+        )
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.reserve("stay", "dog1", False, 1)
+
+    def test_renewed_vaccine(self):
+        vals = dict(
+            pet_id=self.pets[0].id, symptoms="Routine", diagnosis="OK", weight=4
+        )
+        old = self.env["pm.visit"].create(
+            dict(vals, vaccine="Booster", day=today() - timedelta(days=365))
+        )
+        new = self.env["pm.visit"].create(dict(vals, vaccine="booster"))
+        self.assertFalse(old._latest_vaccines())
+        self.assertEqual((old | new)._latest_vaccines(), new)

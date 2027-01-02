@@ -340,12 +340,16 @@ class Bill(models.Model):
                 ),
                 "reminded",
             )
-        for v in self.env["pm.visit"].search(
-            [
-                ("due", "!=", False),
-                ("due", "<=", today() + timedelta(days=7)),
-                ("alerted", "=", False),
-            ]
+        for v in (
+            self.env["pm.visit"]
+            .search(
+                [
+                    ("due", "!=", False),
+                    ("due", "<=", today() + timedelta(days=7)),
+                    ("alerted", "=", False),
+                ]
+            )
+            ._latest_vaccines()
         ):
             notify(
                 v,

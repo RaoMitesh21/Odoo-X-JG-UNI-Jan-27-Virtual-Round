@@ -58,10 +58,17 @@ createdb -h 127.0.0.1 -U odoo pashumitra_check
 python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 15 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+The 17 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, mixed product bills, distinct expiry and shortage messages, reminder recipients, independent low-stock and expiry alerts, signed-in HTTP booking, rescheduling, report access and statement privacy. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
 
 ### Scope
 
 This is a local clinic prototype. Payments are recorded manually. GST is configurable and the portal bill is a clinic statement. There is no payment gateway, statutory filing, cost ledger or automated WhatsApp ingestion. Email delivery depends on SMTP. The availability search covers 180 days. Veterinary intervals and pricing are entered by staff.
 
 Solo contributor Mitesh Rao. Built with Odoo 20 Community and AI-assisted implementation and testing.
+
+## V4 staff checks
+
+- Open **Kennels** on port 8079 as Front desk, Care or Manager. Select a date and 1–365 nights. The board checks the entire stay from 10:00 IST to 10:00 IST. Make the reservation in **Bookings**.
+- Managers can set one inclusive leave or closure range per resource in **Resources**. Existing bookings stay in place. Review and reschedule conflicts manually.
+- In **Bookings**, select the **Emergency queue** filter for active emergency walk-ins. In **Pets**, switch from list to cards for photos and temperament.
+- Record a booster under the same vaccine name. Reminders use the latest recorded dose per pet, ignoring capitalization and surrounding spaces. Earlier doses remain in the health history.

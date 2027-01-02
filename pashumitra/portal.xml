@@ -20,7 +20,7 @@
   </template>
   <template id="clinic_header" inherit_id="portal.frontend_layout">
     <xpath expr="//header//a[hasclass('navbar-brand', 'logo')]/img" position="replace">
-      <t t-if="request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview')" t-call="pashumitra.clinic_logo"/>
+      <t t-if="request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview', '/clinic/kennels')" t-call="pashumitra.clinic_logo"/>
       <t t-else="">$0</t>
     </xpath>
   </template>
@@ -53,7 +53,7 @@
               <h3 class="mt-4">Health card</h3>
               <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-out="v.day.strftime('%d %b %Y')"/> &#xB7; <span t-field="v.weight"/> kg
  <div t-field="v.symptoms"/><div t-field="v.diagnosis"/><div t-field="v.prescription"/>
- <div t-if="v.vaccine"><span t-field="v.vaccine"/> &#xB7; Next due <span t-out="v.due.strftime('%d %b %Y')"/></div>
+ <div t-if="v.vaccine"><span t-field="v.vaccine"/> <t t-if="v in latest">· Next due <span t-out="v.due.strftime('%d %b %Y')"/></t></div>
  </article>
             </div>
             <div class="col-lg-6">
@@ -89,6 +89,36 @@
  <div class="mt-2"><a t-att-href="'/clinic/bill/%s'%b.id" target="_blank">View and print itemized bill</a></div>
  </article>
         </t>
+      </div>
+    </t>
+  </template>
+  <record id="kennel_url" model="ir.actions.act_url">
+    <field name="name">Kennel availability</field>
+    <field name="url">/clinic/kennels</field>
+    <field name="target">new</field>
+  </record>
+  <menuitem id="kennel_menu" name="Kennels" parent="root" groups="pashumitra.desk,pashumitra.care,pashumitra.manager" action="kennel_url" sequence="48"/>
+  <template id="kennels" name="Kennel availability">
+    <t t-call="portal.portal_layout">
+      <div class="container py-4 pm-clinic">
+        <t t-call="pashumitra.page_style"/>
+        <h1>Kennel availability</h1>
+        <form class="d-flex flex-wrap align-items-end gap-3 my-4" method="get">
+          <label>Check-in<input class="form-control" type="date" name="day" required="required" t-att-value="day"/></label>
+          <label>Nights<input class="form-control" type="number" name="nights" min="1" max="365" required="required" t-att-value="nights"/></label>
+          <button class="btn btn-primary">Check availability</button>
+        </form>
+        <p>10:00 IST check-in and checkout · Leaving <strong t-out="checkout.strftime('%d %b %Y')"/>. Free means available for the entire stay.</p>
+        <section t-foreach="boards" t-as="board" class="my-4">
+          <h2><t t-out="board[0]"/> kennels · <t t-out="board[2]"/> of <t t-out="len(board[1])"/> free</h2>
+          <div class="row g-3">
+            <div class="col-6 col-md-3" t-foreach="board[1]" t-as="card">
+              <div t-attf-class="rounded border p-3 {{ 'bg-success-subtle' if card[1]=='Free' else 'bg-warning-subtle' if card[1]=='Reserved' else 'bg-light' }}">
+                <strong class="d-block" t-out="card[0]"/><span t-out="card[1]"/>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </t>
   </template>

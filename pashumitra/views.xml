@@ -16,6 +16,25 @@
       </list>
     </field>
   </record>
+  <record id="pet_cards" model="ir.ui.view">
+    <field name="name">pm.pet.kanban</field>
+    <field name="model">pm.pet</field>
+    <field name="arch" type="xml">
+      <kanban>
+        <templates>
+          <t t-name="card" class="flex-row">
+            <aside class="me-3"><field name="photo" widget="image" options="{'size': [64, 64]}"/></aside>
+            <main>
+              <strong class="fs-5"><field name="name"/></strong>
+              <div><field name="species"/> · <field name="breed"/></div>
+              <div class="text-muted"><field name="owner_id"/></div>
+              <field name="temperament" widget="badge"/>
+            </main>
+          </t>
+        </templates>
+      </kanban>
+    </field>
+  </record>
   <record id="pet_form" model="ir.ui.view">
     <field name="name">pm.pet.form</field>
     <field name="model">pm.pet</field>
@@ -60,7 +79,7 @@
   <record id="pet_action" model="ir.actions.act_window">
     <field name="name">Pets</field>
     <field name="res_model">pm.pet</field>
-    <field name="view_mode">list,form</field>
+    <field name="view_mode">list,kanban,form</field>
   </record>
   <menuitem id="pet_menu" parent="root" action="pet_action" sequence="5"/>
   <record id="enquiry_list" model="ir.ui.view">
@@ -418,6 +437,8 @@
         <field name="kind"/>
         <field name="senior"/>
         <field name="unavailable"/>
+              <field name="leave_from"/>
+              <field name="leave_until"/>
       </list>
     </field>
   </record>
@@ -437,6 +458,8 @@
             <group>
               <field name="senior"/>
               <field name="unavailable"/>
+              <field name="leave_from"/>
+              <field name="leave_until"/>
             </group>
           </group>
         </sheet>
@@ -471,6 +494,8 @@
         <field name="space_id"/>
         <field name="service"/>
         <field name="state"/>
+        <filter name="urgent" string="Emergency queue" domain="[('emergency','=',True),('state','in',['booked','in'])]"/>
+        <separator/>
         <filter name="active_bookings" string="Upcoming and checked in" domain="[('state','in',['booked','in'])]"/>
       </search>
     </field>

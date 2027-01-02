@@ -16,6 +16,9 @@ def slots(pet, service, day, moving):
         .sudo()
         .search([("unavailable", "=", False)], order="id")
     )
+    resources = resources.filtered(
+        lambda r: not r._closed(start, start + timedelta(hours=11))
+    )
     staff = resources.filtered(
         lambda r: r.kind == service
         and (service == "vet" or pet.temperament == "calm" or r.senior)
@@ -100,12 +103,14 @@ class Clinic(http.Controller):
                     )
                 except ValidationError:
                     error = "Booking unavailable. Refresh and select another time."
+        latest = selected.visits._latest_vaccines()
         return request.render(
             "pashumitra.family",
             dict(
                 pets=pets,
                 p=selected,
-                due_soon=selected.visits.filtered(
+                latest=latest,
+                due_soon=latest.filtered(
                     lambda v: v.due and v.due <= today() + timedelta(days=7)
                 ),
                 next_day=selected.bookings.filtered(
@@ -120,6 +125,67 @@ class Clinic(http.Controller):
                 ist=IST,
                 now=datetime.utcnow(),
                 labels=dict(SERVICES + PACKS + [("shop", "Pharmacy / food")]),
+            ),
+        )
+
+    @http.route("/clinic/kennels", auth="user", type="http", methods=["GET"])
+    def kennels(self, day="", nights="1", **kw):
+        env = request.env
+        if not any(
+            env.user.has_group("pashumitra." + role)
+            for role in ("desk", "care", "manager")
+        ):
+            raise Forbidden()
+        try:
+            chosen = date.fromisoformat(day) if day else today()
+            count = int(nights)
+            if not 1 <= count <= 365 or not 2000 <= chosen.year <= 2100:
+                raise ValueError
+            start = datetime.combine(chosen, time(10)) - IST
+            end = start + timedelta(days=count)
+        except (ValueError, OverflowError):
+            return request.make_response(
+                "Choose a valid date and 1–365 nights.", status=400
+            )
+        spaces = env["pm.resource"].search(
+            [("kind", "in", ["dog", "cat"])], order="name"
+        )
+        busy = (
+            env["pm.booking"]
+            .search(
+                [
+                    ("space_id", "in", spaces.ids),
+                    ("state", "!=", "cancelled"),
+                    ("start_at", "<", end),
+                    ("end_at", ">", start),
+                ]
+            )
+            .space_id
+        )
+        groups = []
+        for species in ("dog", "cat"):
+            cards = [
+                (
+                    r.name,
+                    (
+                        "Closed"
+                        if r._closed(start, end)
+                        else "Reserved" if r in busy else "Free"
+                    ),
+                )
+                for r in spaces
+                if r.kind == species
+            ]
+            groups.append(
+                (species.title(), cards, sum(status == "Free" for _, status in cards))
+            )
+        return request.render(
+            "pashumitra.kennels",
+            dict(
+                day=str(chosen),
+                nights=count,
+                checkout=chosen + timedelta(days=count),
+                boards=groups,
             ),
         )
 
@@ -198,10 +264,12 @@ class Clinic(http.Controller):
             "pashumitra.summary",
             dict(
                 period=period,
-                due_soon=env["pm.visit"].search(
+                due_soon=env["pm.visit"]
+                .search(
                     [("due", "!=", False), ("due", "<=", end + timedelta(days=7))],
                     order="due",
-                ),
+                )
+                ._latest_vaccines(),
                 income=income.most_common(),
                 products=products.most_common(),
                 total=sum(income.values()),

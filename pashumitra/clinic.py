@@ -115,6 +115,20 @@ class Resource(models.Model):
     )
     senior = fields.Boolean()
     unavailable = fields.Boolean(string="Off duty / closed")
+    leave_from = fields.Date()
+    leave_until = fields.Date()
+    _leave_range = models.Constraint(
+        "CHECK ((leave_from IS NULL AND leave_until IS NULL) OR (leave_from IS NOT NULL AND leave_until IS NOT NULL AND leave_from <= leave_until))",
+        "Enter both closure dates in chronological order.",
+    )
+
+    def _closed(self, start, end):
+        if self.unavailable or not (start and end and self.leave_from):
+            return self.unavailable
+        return (start + IST).date() <= self.leave_until and (
+            end + IST - timedelta(seconds=1)
+        ).date() >= self.leave_from
+
     _unique = models.Constraint("UNIQUE(name)", "This resource already exists.")
 
     def write(self, vals):
@@ -193,11 +207,12 @@ class Booking(models.Model):
                         ("end_at", ">", b.start_at),
                     ]
                 )
+            opened = resources.filtered(lambda r: not r._closed(b.start_at, b.end_at))
             b.available_spaces = (
-                resources.filtered(lambda r: r.kind == kind) - taken.space_id
+                opened.filtered(lambda r: r.kind == kind) - taken.space_id
             )
             b.available_staff = (
-                resources.filtered(
+                opened.filtered(
                     lambda r: r.kind == b.service
                     and (
                         b.service != "groom"
@@ -246,7 +261,7 @@ class Booking(models.Model):
             expected = {"vet": "room", "groom": "bay", "stay": b.pet_id.species}[
                 b.service
             ]
-            if b.space_id.kind != expected or b.space_id.unavailable:
+            if b.space_id.kind != expected or b.space_id._closed(b.start_at, b.end_at):
                 raise ValidationError(
                     "Choose an open room, bay or species-compatible kennel."
                 )
@@ -256,7 +271,9 @@ class Booking(models.Model):
                         "Leave practitioner blank and choose 1–365 nights."
                     )
             else:
-                if b.staff_id.kind != b.service or b.staff_id.unavailable:
+                if b.staff_id.kind != b.service or b.staff_id._closed(
+                    b.start_at, b.end_at
+                ):
                     raise ValidationError(
                         "Choose an available practitioner for this service."
                     )
@@ -444,6 +461,23 @@ class Visit(models.Model):
         if {"day", "vaccine", "interval_days"} & vals.keys():
             vals["alerted"] = False
         return super().write(vals)
+
+    def _latest_vaccines(self):
+        if not self:
+            return self
+        latest = {}
+        for visit in self.search(
+            [
+                ("pet_id", "in", self.pet_id.ids),
+                ("vaccine", "!=", False),
+                ("day", "<=", today()),
+            ],
+            order="day desc, id desc",
+        ):
+            latest.setdefault(
+                (visit.pet_id.id, visit.vaccine.strip().casefold()), visit.id
+            )
+        return self & self.browse(list(latest.values()))
 
     @api.depends("day", "vaccine", "interval_days")
     def _due(self):
