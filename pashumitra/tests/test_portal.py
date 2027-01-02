@@ -33,6 +33,8 @@ class PortalCase(HttpCase):
         page = self.url_open("/my/pets?day=" + day)
         self.assertEqual(page.status_code, 200)
         self.assertIn("Healthy", page.text)
+        for response in (self.url_open("/my"), page):
+            self._check_header(response)
         self.assertIn("/pashumitra/static/description/logo.svg", page.text)
         self.assertIn("/pashumitra/static/description/icon.png", page.text)
         self.assertNotIn("SecretPet", page.text)
@@ -66,5 +68,11 @@ class PortalCase(HttpCase):
         report = self.url_open("/clinic/overview?period=month")
         self.assertEqual(report.status_code, 200)
         self.assertIn("Full grooming", report.text)
+        self._check_header(report)
         self.assertIn("/pashumitra/static/description/logo.svg", report.text)
         self.assertIn("/pashumitra/static/description/icon.png", report.text)
+
+    def _check_header(self, response):
+        doc = html.fromstring(response.content)
+        self.assertEqual(doc.xpath("//header//img/@src"), ["/pashumitra/static/description/icon.png"])
+        self.assertEqual(len(doc.xpath("//picture[source[contains(@srcset,'pashumitra')]]")), 1)

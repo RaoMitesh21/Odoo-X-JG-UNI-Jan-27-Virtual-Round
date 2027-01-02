@@ -1,22 +1,26 @@
 <?xml version="1.0"?>
 <odoo>
   <template id="clinic_logo" name="PashuMitra logo">
-    <picture class="d-block mb-3">
+    <picture class="d-block">
       <source type="image/svg+xml" srcset="/pashumitra/static/description/logo.svg"/>
-      <img src="/pashumitra/static/description/icon.png" alt="PashuMitra" width="240" height="80"
-           style="max-width:100%;height:auto;background:white;border-radius:8px"/>
+      <img src="/pashumitra/static/description/icon.png" alt="PashuMitra" width="165" height="55"
+           style="width:min(165px,43vw);height:auto;max-height:none"/>
     </picture>
+  </template>
+  <template id="clinic_header" inherit_id="portal.frontend_layout">
+    <xpath expr="//header//a[hasclass('navbar-brand', 'logo')]/img" position="replace">
+      <t t-if="request.httprequest.path.rstrip('/') in ('/my', '/my/home', '/my/pets', '/clinic/overview')" t-call="pashumitra.clinic_logo"/>
+      <t t-else="">$0</t>
+    </xpath>
   </template>
   <template id="pets_link" inherit_id="portal.portal_my_home">
     <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
-      <t t-call="pashumitra.clinic_logo"/>
       <a class="btn btn-primary mb-3" href="/my/pets">My pets &#xB7; Health cards and appointments</a>
     </xpath>
   </template>
   <template id="family" name="My pets">
     <t t-call="portal.portal_layout">
       <div class="container py-4">
-        <t t-call="pashumitra.clinic_logo"/>
         <h1>My pets</h1>
         <p t-if="not pets">Ask the front desk to link your pets to this contact.</p>
         <t t-if="p">
@@ -82,7 +86,6 @@
   <template id="summary" name="Clinic overview">
     <t t-call="portal.portal_layout">
       <div class="container py-4">
-        <t t-call="pashumitra.clinic_logo"/>
         <h1>Clinic overview</h1>
         <p><span t-out="start"/> &#x2013; <span t-out="end"/> &#xB7; Ahmedabad</p>
         <nav class="btn-group mb-4">
