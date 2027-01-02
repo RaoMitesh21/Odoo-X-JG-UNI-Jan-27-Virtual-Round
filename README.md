@@ -73,6 +73,8 @@ Use the optional demo scripts below on an empty clinic. Sign in as the installat
 5. **Bookings → Check in** → open **Daily care** and find Bruno’s three checklists. Record a meal and a walk.
 6. **Bills → Bruno → Collect balance** → refresh **Overview**. The outstanding balance clears. Open **Reminders** to see Bruno’s booster due five days after setup.
 
+When switching between staff and parent accounts, use separate browser profiles and refresh the receiving account’s page to see the latest booking or payment.
+
 For an existing database, check availability before choosing dates. For the family view, use a separate browser profile with a portal account linked to the pet owner.
 
 ## Install on Odoo 20 Community
