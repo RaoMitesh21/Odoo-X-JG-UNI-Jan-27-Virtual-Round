@@ -207,3 +207,48 @@ class ClinicCase(TransactionCase):
         self.assertTrue(v.alerted)
         b.action_done()
         self.assertEqual(b.state, "done")
+
+    @mute_logger("odoo.sql_db")
+    def test_last_kennel_to_checkout(self):
+        """Rehearse the solo demo with separate front desk and caretaker users."""
+        from odoo.tests import Form
+
+        for number in range(1, 8):
+            guest = self.pets[0].copy({"name": f"Guest {number}"})
+            self.book.create({
+                "pet_id": guest.id, "service": "stay", "start_at": self.start,
+                "nights": 3, "space_id": self.env.ref(f"pashumitra.dog{number}").id,
+            })
+        lead = self.env["pm.enquiry"].with_user(self.desk).create({
+            "pet_id": self.pets[0].id, "channel": "call", "service": "stay",
+        })
+        kennel = self.env.ref("pashumitra.dog8")
+        with Form(self.book.with_context(**lead.action_book()["context"])) as form:
+            form.start_at = self.start
+            form.nights = 3
+            form.space_id = kennel
+            form.diet = "No chicken"
+        stay = lead.bookings
+        stay.action_bill()
+        bill = stay.bills
+        bill.action_half()
+        bill.action_post()
+        self.assertEqual((bill.total, bill.advance, bill.balance), (2700, 1350, 1350))
+        stay.action_start()
+        self.assertEqual(len(stay.tasks), 3)
+        care = new_test_user(self.env, login="shift", groups="base.group_user,pashumitra.care")
+        task = stay.tasks[0].with_user(care)
+        self.assertEqual(task.diet, "No chicken")
+        task.write({"breakfast": True})
+        with self.assertRaises(ValidationError):
+            self.reserve("stay", "dog8", False, 1)
+        self.assertEqual(stay.state, "in")
+        self.assertEqual(bill.balance, 1350)
+        later = self.reserve("stay", "dog8", False, 1, minutes=3 * 1440)
+        self.assertEqual(later.start_at, stay.end_at)
+        stay.action_done()
+        bill.action_pay()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertTrue(task.breakfast)
+        self.assertEqual((stay.state, bill.state, bill.balance), ("done", "paid", 0))

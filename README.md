@@ -58,7 +58,7 @@ createdb -h 127.0.0.1 -U odoo pashumitra_check
 python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
-The 10 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, and signed-in HTTP booking, rescheduling and report access. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
+The 11 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, and signed-in HTTP booking, rescheduling and report access. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
 
 ### Scope
 
