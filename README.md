@@ -22,11 +22,11 @@ REPO="$PWD"
 cd ~/Desktop/ODOO/odoo
 source .venv/bin/activate
 ADDONS="$PWD/addons,$REPO"
-createdb -h 127.0.0.1 -U odoo pm_demo
-python odoo-bin -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" -i pashumitra --without-demo=all --stop-after-init --no-http
+createdb -h 127.0.0.1 -U odoo pashumitra_dev
+python odoo-bin -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" -i pashumitra --without-demo=all --stop-after-init --no-http
 # Optional fictional records, once on an empty clinic
-python odoo-bin shell -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" --no-http < "$REPO/scripts/demo.py"
-python odoo-bin -c ../odoo.conf -d pm_demo --addons-path="$ADDONS" --http-interface=127.0.0.1 --http-port=8079 --db-filter='^pm_demo$'
+python odoo-bin shell -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --no-http < "$REPO/scripts/demo.py"
+python odoo-bin -c ../odoo.conf -d pashumitra_dev --addons-path="$ADDONS" --http-interface=127.0.0.1 --http-port=8079 --db-filter='^pashumitra_dev$'
 ```
 
 Open http://127.0.0.1:8079/web/login and secure the new administrator account. For upgrades stop that instance and repeat the install command with `-u pashumitra` in place of `-i pashumitra`. Keep the same data directory. Never commit a config, password, database or filestore.
@@ -54,8 +54,8 @@ The hourly scheduled action queues email for tomorrow’s appointments, vaccines
 On a second fresh database, run from the same Odoo shell environment with the variables above.
 
 ```bash
-createdb -h 127.0.0.1 -U odoo pm_check
-python odoo-bin -c ../odoo.conf -d pm_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
+createdb -h 127.0.0.1 -U odoo pashumitra_check
+python odoo-bin -c ../odoo.conf -d pashumitra_check --addons-path="$ADDONS" -i pashumitra --test-enable --test-tags /pashumitra --http-port=18072 --stop-after-init
 ```
 
 The 10 Odoo tests cover role restrictions, enquiry conversion, overlapping and adjacent slots, seniority, kennel availability, care tasks, alerts, package limits, payment and stock retries, and signed-in HTTP booking, rescheduling and report access. A separate two-connection check on the local test database confirmed one accepted and one rejected reservation for the same kennel.
