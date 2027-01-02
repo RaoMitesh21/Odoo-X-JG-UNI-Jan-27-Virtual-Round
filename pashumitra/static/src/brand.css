@@ -24,3 +24,16 @@
 @media screen and (min-width: 768px) {
     .pm_form_brand { display: none; }
 }
+
+.o_kanban_record.pm-pet-card {
+    border-inline-start: 4px solid #00756f;
+    border-radius: 12px;
+    padding: 16px;
+    gap: 4px;
+}
+.pm-pet-card img {
+    border-radius: 14px;
+    object-fit: cover;
+}
+.pm-pet-card main { min-width: 0; overflow-wrap: anywhere; }
+.pm-pet-card strong { color: #00756f; }

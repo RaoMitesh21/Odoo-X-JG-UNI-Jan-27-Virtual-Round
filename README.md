@@ -7,6 +7,13 @@ Repository for the Odoo × JG University Hackathon 2027 – Virtual Round (2 Jan
 
 One family can follow several pets from the first enquiry to a health card, a reserved kennel and a settled bill. A second reservation cannot take an occupied room, practitioner, pet or kennel.
 
+### V6 reviewer shortcuts
+
+- **Overview** → choose a reporting period and expand a sales or pharmacy row. Each bar shows the fraction of sales before GST or units sold for its own category.
+- **My pets** → select a pet → **Print health card**. The parent can print the selected pet’s history or save a PDF through the browser. Only the latest dose of each vaccine shows its next due date.
+- **Kennels** → select check-in date, arrival time in IST and nights. Use the same time in **Bookings**. The calendar opens in week view.
+- **Pets** → switch to cards for age, intake weight, temperament and allergies.
+
 ### Three-minute walkthrough
 
 Start with a fresh demo database and a staff account with Manager privileges, or switch between Front desk, Caretaker and Manager. The demo scripts create fictional records, not user accounts. For a database used previously, check **Kennels** for current availability before booking.
@@ -77,12 +84,12 @@ Solo contributor Mitesh Rao. Built with Odoo 20 Community and AI-assisted implem
 
 ## V4 staff checks
 
-- Open **Kennels** on port 8079 as Front desk, Care or Manager. Select a date and 1–365 nights. The board checks the entire stay from 10:00 IST to 10:00 IST. Make the reservation in **Bookings**.
+- Open **Kennels** on port 8079 as Front desk, Care or Manager. Select a date and 1–365 nights. The board checks the full stay at your chosen arrival time in IST. The default is 10:00. A kennel becomes available exactly at checkout. Make the reservation in **Bookings**.
 - Managers can set one inclusive leave or closure range per resource in **Resources**. Conflicting active reservations block the closure until resolved.
 - In **Bookings**, select the **Emergency queue** filter for active emergency walk-ins. In **Pets**, switch from list to cards for photos and temperament.
 - Record a booster under the same vaccine name. Reminders use the latest recorded dose per pet, ignoring capitalization and surrounding spaces. Earlier doses remain in the health history.
 
-## V5 follow-up and availability checks
+## Follow-up and availability checks
 
 - Front desk and Manager can open **Reminders** at `/clinic/reminders`. The page shows tomorrow’s bookings in IST and the latest overdue or upcoming vaccinations within seven days. It refreshes on page load and does not send mail.
 - The hourly **PashuMitra reminders** scheduled action queues email when Odoo cron workers are running. Delivery requires a configured outgoing mail server. The local demo launcher disables background jobs. The board and parent portal still show reminders.

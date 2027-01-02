@@ -125,9 +125,38 @@ class Clinic(http.Controller):
                 ist=IST,
                 now=datetime.utcnow(),
                 clinic_day=today(),
+                last_day=today() + timedelta(days=180),
                 labels=dict(SERVICES + PACKS + [("shop", "Pharmacy / food")]),
             ),
         )
+
+    @http.route(
+        "/my/pets/<int:pet_id>/health", auth="user", type="http", methods=["GET"]
+    )
+    def health_card(self, pet_id, **kw):
+        pet = (
+            request.env["pm.pet"]
+            .sudo()
+            .search(
+                [
+                    ("id", "=", pet_id),
+                    ("owner_id", "=", request.env.user.partner_id.id),
+                ],
+                limit=1,
+            )
+        )
+        if not pet:
+            raise Forbidden()
+        response = request.render(
+            "pashumitra.health_print",
+            {
+                "p": pet,
+                "latest": pet.visits._latest_vaccines(),
+                "day": today(),
+            },
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @http.route("/clinic/reminders", auth="user", type="http", methods=["GET"])
     def reminders(self, **kw):
@@ -167,7 +196,7 @@ class Clinic(http.Controller):
         )
 
     @http.route("/clinic/kennels", auth="user", type="http", methods=["GET"])
-    def kennels(self, day="", nights="1", **kw):
+    def kennels(self, day="", nights="1", arrival="10:00", **kw):
         env = request.env
         if not any(
             env.user.has_group("pashumitra." + role)
@@ -179,11 +208,12 @@ class Clinic(http.Controller):
             count = int(nights)
             if not 1 <= count <= 365 or not 2000 <= chosen.year <= 2100:
                 raise ValueError
-            start = datetime.combine(chosen, time(10)) - IST
+            checkin = datetime.strptime(arrival, "%H:%M").time()
+            start = datetime.combine(chosen, checkin) - IST
             end = start + timedelta(days=count)
         except (ValueError, OverflowError):
             return request.make_response(
-                "Choose a valid date and 1–365 nights.", status=400
+                "Choose a valid date, time and 1–365 nights.", status=400
             )
         spaces = env["pm.resource"].search(
             [("kind", "in", ["dog", "cat"])], order="name"
@@ -222,6 +252,7 @@ class Clinic(http.Controller):
             dict(
                 day=str(chosen),
                 nights=count,
+                arrival=checkin.strftime("%H:%M"),
                 checkout=chosen + timedelta(days=count),
                 boards=groups,
             ),

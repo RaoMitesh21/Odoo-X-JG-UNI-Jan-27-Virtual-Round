@@ -33,6 +33,12 @@ class PortalCase(HttpCase):
         page = self.url_open("/my/pets?day=" + day)
         self.assertEqual(page.status_code, 200)
         self.assertIn("Healthy", page.text)
+        health = self.url_open(f"/my/pets/{pet.id}/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertIn("Healthy", health.text)
+        self.assertIn("@media print", health.text)
+        self.assertIn("no-store", health.headers.get("Cache-Control", ""))
+        self.assertEqual(self.url_open(f"/my/pets/{other.id}/health").status_code, 403)
         for response in (self.url_open("/my"), page):
             self._check_header(response)
         self.assertIn("/pashumitra/static/description/logo.svg", page.text)
@@ -82,11 +88,19 @@ class PortalCase(HttpCase):
         )
         self.authenticate(manager.login, manager.login)
         self.assertIn("Front desk reminders", self.url_open("/clinic/reminders").text)
+        self.assertIn(
+            "14:00 IST check-in", self.url_open("/clinic/kennels?arrival=14:00").text
+        )
+        self.assertEqual(
+            self.url_open("/clinic/kennels?arrival=25:30").status_code, 400
+        )
         self.assertIn("Dog kennels", self.url_open("/clinic/kennels").text)
         self.assertEqual(self.url_open("/clinic/kennels?nights=0").status_code, 400)
         report = self.url_open("/clinic/overview?period=month")
         self.assertEqual(report.status_code, 200)
         self.assertIn("Full grooming", report.text)
+        self.assertIn("pm-chart", report.text)
+        self.assertIn("in sales before GST", report.text)
         self._check_header(report)
         self.assertIn("/pashumitra/static/description/logo.svg", report.text)
         self.assertIn("/pashumitra/static/description/icon.png", report.text)

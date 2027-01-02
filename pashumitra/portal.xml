@@ -2,10 +2,25 @@
 <odoo>
   <template id="page_style">
         <style>
+          .pm-clinic{color:#193a39;overflow-wrap:anywhere}
+          .pm-clinic h1,.pm-clinic h2{letter-spacing:-.025em;font-weight:650}
+          .pm-clinic h1{font-size:clamp(1.75rem,3vw,2.25rem)}
+          .pm-clinic a:not(.btn){color:#00655f;text-decoration:underline;text-underline-offset:3px}
+          .pm-clinic .pm-profile-card{padding:1rem;border-radius:16px;background:#ebf7f5;border-left:5px solid #00756f}
+          .pm-clinic .pm-book{background:#f5f9f8;border:1px solid #cfdfdc;border-top:4px solid #d95a15;border-radius:16px}
+          .pm-clinic .pm-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px}
+          .pm-clinic .pm-slots .btn{min-height:44px;padding-inline:5px;background:white}
+          .pm-clinic .pm-metric{padding:1.15rem;background:#edf7f5;color:#005451;border-radius:14px;border-top:4px solid #00756f}
+          .pm-clinic .pm-metric-main{color:white;background:#005451;border-color:#ff8a37}
+          .pm-clinic .pm-metric h2{color:inherit;font-variant-numeric:tabular-nums}
+          .pm-clinic .pm-chart summary{cursor:pointer;color:#193a39;padding:8px;border-radius:8px}
+          .pm-clinic .pm-chart summary:hover,.pm-clinic .pm-chart[open] summary{color:#00655f;background:#f0f8f6}
+          .pm-clinic .pm-chart summary:focus-visible{outline:2px solid #005451}
+          .pm-clinic .pm-chart summary::marker{color:#00756f}
+          .pm-clinic .pm-chart b{float:right;margin-left:.5rem;font-variant-numeric:tabular-nums}
           .pm-clinic h1,.pm-clinic h3{color:#004e4c}
           .pm-clinic h3{font-size:1.25rem}
           .pm-clinic .row.g-4 > section{padding:18px;border-top:1px solid #dce8e7}
-          .pm-clinic .row.g-4 > section:nth-child(2) .rounded.h-100{background:#d84c00!important}
           .pm-clinic .btn.btn-primary{background:#005451;border-color:#005451}
           .pm-clinic .btn.btn-outline-primary{color:#005451;border-color:#00756f}
           .pm-clinic .btn.btn-outline-primary:hover{color:white;background:#005451}
@@ -47,19 +62,24 @@
           </div>
           <div class="row g-4">
             <div class="col-lg-6">
-              <div class="d-flex align-items-center gap-3 mb-3">
+              <div class="pm-profile-card d-flex flex-wrap align-items-center gap-3 mb-3">
                 <img t-if="p.photo" t-att-src="image_data_uri(p.photo)" t-att-alt="p.name" width="88" height="88" class="rounded-circle object-fit-cover border shadow-sm"/>
-                <h2 class="mb-0" t-out="p.name"/>
+                <div><h2 class="mb-1" t-out="p.name"/>
+                  <span t-out="p.breed"/> · <span t-out="p.age"/>
+                </div>
               </div>
               <div t-attf-class="alert {{ 'alert-danger' if v.due &lt; clinic_day else 'alert-warning' }}" t-foreach="due_soon" t-as="v"><strong t-out="v.vaccine"/> <t t-out="'overdue since' if v.due &lt; clinic_day else 'due'"/> <span t-out="v.due.strftime('%d %b %Y')"/> · Contact the front desk to arrange a visit.</div>
               <div class="alert alert-info" t-foreach="next_day" t-as="a">Tomorrow · <span t-out="labels[a.service]"/> at <span t-out="(a.start_at+ist).strftime('%H:%M')"/> IST</div>
-              <p><span t-field="p.breed"/> &#xB7; <span t-out="p.age"/> &#xB7; Allergies: <span t-out="p.allergies or 'None recorded'"/></p>
+              <p><strong>Allergies</strong> · <span t-out="p.allergies or 'None recorded'"/></p>
               <h3>Appointments and stays</h3>
               <div class="border-bottom py-2" t-foreach="p.bookings" t-as="b"><strong t-out="labels[b.service]"/> &#xB7; <span t-out="(b.start_at+ist).strftime('%d %b %Y, %H:%M IST')"/> &#xB7; <span class="badge text-bg-light me-2" t-field="b.state"/>
  <a t-if="b.service!='stay' and b.state=='booked' and b.start_at&gt;now and not b.bills" t-att-href="'/my/pets?pet=%s&amp;move=%s'%(p.id,b.id)">Reschedule</a>
  <div t-foreach="b.tasks.filtered('photo')" t-as="task"><span t-out="task.day.strftime('%d %b %Y')"/><img class="img-fluid" alt="Boarding update" t-att-src="image_data_uri(task.photo)"/></div>
  </div>
-              <h3 class="mt-4">Health card</h3>
+              <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4 mb-3">
+                <h3 class="mb-0">Health card</h3>
+                <a class="btn btn-outline-primary" target="_blank" rel="noopener" t-att-href="'/my/pets/%s/health'%p.id">Print health card</a>
+              </div>
               <p class="text-muted" t-if="not p.visits">Your clinic will add visit notes here after the first check-up.</p>
               <article class="border-start border-primary ps-3 mb-3" t-foreach="p.visits" t-as="v"><strong t-out="v.day.strftime('%d %b %Y')"/> &#xB7; <span t-field="v.weight"/> kg
  <div t-field="v.symptoms"/><div t-field="v.diagnosis"/><div t-field="v.prescription"/>
@@ -67,7 +87,7 @@
  </article>
             </div>
             <div class="col-lg-6">
-              <section class="p-4 bg-light rounded">
+              <section class="p-4 pm-book">
                 <h3 t-out="'Move appointment' if move else 'Book a visit'"/>
                 <div class="alert alert-warning" t-if="error" t-out="error"/>
                 <form action="/my/pets" method="get" class="d-flex flex-wrap gap-2">
@@ -77,12 +97,12 @@
                     <option value="vet" t-att-selected="service=='vet'">Consultation &#xB7; 20 min</option>
                     <option value="groom" t-att-selected="service=='groom'">Grooming &#xB7; 60 min</option>
                   </select>
-                  <input type="date" class="form-control" aria-label="Visit date" name="day" t-att-value="day"/>
+                  <input type="date" class="form-control" aria-label="Visit date" t-att-min="clinic_day" t-att-max="last_day" name="day" t-att-value="day"/>
                   <button class="btn btn-primary">Find times</button>
                 </form>
                 <p t-if="not free and not error" class="mt-3">No times available. Try another date.</p>
                 <p t-if="free" class="mt-3">Select a time to confirm &#xB7; <b t-out="labels[service]"/> &#xB7; <span t-out="datetime.datetime.strptime(day, '%Y-%m-%d').strftime('%d %b %Y')"/> IST</p>
-                <form method="post" action="/my/pets" class="d-flex flex-wrap gap-2">
+                <form method="post" action="/my/pets" class="pm-slots">
                   <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                   <input type="hidden" name="pet" t-att-value="p.id"/>
                   <input type="hidden" name="move" t-att-value="move"/>
@@ -154,10 +174,11 @@
         <h1>Kennel availability</h1>
         <form class="d-flex flex-wrap align-items-end gap-3 my-4" method="get">
           <label>Check-in<input class="form-control" type="date" name="day" required="required" t-att-value="day"/></label>
+          <label>Arrival time (IST)<input class="form-control" type="time" name="arrival" t-att-value="arrival" required="required"/></label>
           <label>Nights<input class="form-control" type="number" name="nights" min="1" max="365" required="required" t-att-value="nights"/></label>
           <button class="btn btn-primary">Check availability</button>
         </form>
-        <p>10:00 IST check-in and checkout · Leaving <strong t-out="checkout.strftime('%d %b %Y')"/>. Free means available for the entire stay.</p>
+        <p><t t-out="arrival"/> IST check-in and checkout · Leaving <strong t-out="checkout.strftime('%d %b %Y')"/>. Free means available for the entire stay.</p>
         <section t-foreach="boards" t-as="board" class="my-4">
           <h2><t t-out="board[0]"/> kennels · <t t-out="board[2]"/> of <t t-out="len(board[1])"/> free</h2>
           <div class="row g-3">
@@ -196,7 +217,7 @@
         </nav>
         <div class="row g-3 mb-4">
           <div class="col-sm-6 col-lg-3" t-foreach="[('Sales before GST','₹{:,.2f}'.format(total)),('Kennel occupancy',str(occupancy)+'%'),('Paying enquiries','%s / %s'%(converted,leads)),('All outstanding','₹{:,.2f}'.format(owing))]" t-as="metric">
-            <div class="rounded p-3 h-100" style="background:#edf7f5;color:#005451;border-top:4px solid #00756f">
+            <div t-attf-class="pm-metric h-100 {{ 'pm-metric-main' if metric_index==0 else '' }}">
               <span t-out="metric[0]"/>
               <h2 class="fs-3 mt-2 text-break" t-out="metric[1]"/>
             </div>
@@ -206,15 +227,21 @@
           <section class="col-md-6" t-foreach="[('Sales by service &#xB7; ₹',income),('Pharmacy &#xB7; units sold',products)]" t-as="block">
             <h3 t-out="block[0]"/>
             <p t-if="not block[1]">No sales in this period.</p>
-            <div t-foreach="block[1]" t-as="line">
-              <div class="d-flex justify-content-between gap-2 py-2">
-              <span t-out="line[0]"/>
-              <b t-out="'{:,.2f}'.format(line[1]) if block_index==0 else line[1]"/>
-              </div>
-              <div class="rounded bg-light mb-2" style="height:8px">
-                <div class="rounded h-100" t-att-style="'background:#00756f;width:'+str(round(100*line[1]/(block[1][0][1] or 1)))+'%'"/>
-              </div>
-            </div>
+            <t t-set="aggregate" t-value="sum(row[1] for row in block[1])"/>
+            <p class="text-muted small" t-if="aggregate">Select a row to see its share of the total.</p>
+            <details class="pm-chart mb-2" t-foreach="block[1]" t-as="line">
+              <t t-set="share" t-value="100 * line[1] / (aggregate or 1)"/>
+              <summary>
+                <b t-out="'₹{:,.2f}'.format(line[1]) if block_index==0 else line[1]"/>
+                <span t-out="line[0]"/>
+                <span class="d-block rounded bg-light mt-2" style="height:8px;clear:both">
+                  <span class="d-block rounded h-100" t-att-style="'background:'+('#00756f' if not block_index else '#d84c00')+';width:'+str(share)+'%'"/>
+                </span>
+              </summary>
+              <p class="px-2 small"><strong t-out="'{:.1f}%'.format(share)"/> of
+                <t t-out="'₹{:,.2f} in sales before GST'.format(aggregate) if not block_index else '{} pharmacy units sold'.format(aggregate)"/>
+              </p>
+            </details>
           </section>
           <section class="col-md-6">
             <h3>Outstanding bills</h3><p t-if="not dues">All bills settled.</p>
@@ -235,9 +262,7 @@
       </div>
     </t>
   </template>
-  <template id="statement" name="Clinic statement">
-    <t t-call="web.layout">
-      <t t-set="title">PashuMitra · Bill PM-<t t-out="b.id"/></t>
+  <template id="print_style">
       <style>
         body{margin:0;background:#edf4f3;color:#193a39;font:15px/1.5 system-ui,sans-serif}
         .receipt{box-sizing:border-box;background:white;margin:4vh auto;padding:clamp(16px,5vw,48px);max-width:820px;border-top:6px solid #005451;box-shadow:0 10px 40px #1233}
@@ -254,9 +279,48 @@
         .receipt h4{font-size:18px;border-top:1px solid #94b9b5;padding-top:12px;margin:12px 0}
         .receipt h4:last-child{color:#005451;border-top:2px solid #005451}
         @media screen and (max-width:540px){.receipt{margin:0}.receipt table{font-size:13px}.receipt th,.receipt td{padding:10px 4px}.receipt button{font-size:13px;padding:8px}.receipt td:first-child{width:auto}}
+        .receipt article{border-top:1px solid #bcd7d4;padding:16px 0;overflow-wrap:anywhere}
+        .receipt article p{margin:6px 0;white-space:pre-line}
+        .receipt h3{margin:0 0 12px;color:#005451;font-size:17px}
+        .receipt h2,.receipt .pair{overflow-wrap:anywhere}
+        .receipt .allergy{border-left:4px solid #e56217;background:#fff6ef;padding:12px;overflow-wrap:anywhere}
         @page{size:A4;margin:15mm}
-        @media print{body{background:white}.receipt{box-shadow:none;margin:0;padding:0}.receipt button{display:none}.receipt tr{break-inside:avoid}}
+        @media print{body{background:white}.receipt{box-shadow:none;margin:0;padding:0}.receipt button{display:none}.receipt tr,.receipt article{break-inside:avoid}.receipt thead{display:table-header-group}.receipt header{break-after:avoid}}
       </style>
+  </template>
+  <template id="health_print" name="Printable health card">
+    <t t-call="web.layout">
+      <t t-set="title">PashuMitra · Health card</t>
+      <t t-call="pashumitra.print_style"/>
+      <main class="receipt">
+        <header>
+          <t t-call="pashumitra.clinic_logo"/>
+          <button type="button" onclick="window.print()">Print / Save PDF</button>
+        </header>
+        <h2>Health card · <t t-out="p.name"/></h2>
+        <div class="pair">
+          <div><span t-field="p.species"/> · <t t-out="p.breed"/> · <t t-out="p.age"/></div>
+          <span>Prepared <t t-out="day.strftime('%d %b %Y')"/></span>
+        </div>
+        <p>Born <t t-out="p.born.strftime('%d %b %Y')"/> · Intake weight <t t-out="p.weight"/> kg</p>
+        <p class="allergy"><strong>Allergies</strong> · <t t-out="p.allergies or 'None recorded'"/></p>
+        <p t-if="not p.visits">No visits recorded yet.</p>
+        <article t-foreach="p.visits" t-as="visit">
+          <h3><t t-out="visit.day.strftime('%d %b %Y')"/> · <t t-out="visit.weight"/> kg</h3>
+          <p><strong>Symptoms</strong> · <t t-out="visit.symptoms"/></p>
+          <p><strong>Diagnosis</strong> · <t t-out="visit.diagnosis"/></p>
+          <p t-if="visit.prescription"><strong>Prescription</strong> · <t t-out="visit.prescription"/></p>
+          <p t-if="visit.vaccine"><strong>Vaccine</strong> · <t t-out="visit.vaccine"/>
+            <t t-if="visit in latest"> · Next due <t t-out="visit.due.strftime('%d %b %Y')"/></t>
+          </p>
+        </article>
+      </main>
+    </t>
+  </template>
+  <template id="statement" name="Clinic statement">
+    <t t-call="web.layout">
+      <t t-set="title">PashuMitra · Bill PM-<t t-out="b.id"/></t>
+      <t t-call="pashumitra.print_style"/>
       <main class="receipt">
         <header>
           <t t-call="pashumitra.clinic_logo"/>
